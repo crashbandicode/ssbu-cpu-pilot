@@ -53,6 +53,8 @@ Options (Deluxe 0.10.0 or later):
 
 ## Install
 
+Tested on: Super Smash Bros. Ultimate 13.0.5 · Switch firmware 23.5.0 · Atmosphère 1.12.2
+
 Build `libssbu_cpu_pilot.nro` (below) and copy it to
 `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/` (data:
 `sd:/ultimate/ssbu-cpu-pilot/`). The page needs
