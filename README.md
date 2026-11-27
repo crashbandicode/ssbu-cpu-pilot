@@ -5,7 +5,7 @@ game's own CPU and back, at any time: step away mid-match, or let a CPU play
 your side while you test a mod. It can also answer the online "Rematch?"
 pop-up and save replays for you, offline and online.
 
-![Online Deluxe's CPU Pilot page: P1 switched from Player to CPU (L5), L+R+X steps it to L6 and L7, then the CPU fights on its own](docs/media/cpu-pilot-page.gif)
+<video src="https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/media/blob/b512dbced2d7f688dd325afb5847016ae5a942d5" aria-label="Online Deluxe&#x27;s CPU Pilot page: P1 switched from Player to CPU (L5), L+R+X steps it to L6 and L7, then the CPU fights on its own" autoplay muted loop playsinline controls></video> [Open the clip](docs/media/cpu-pilot-page.mp4)
 
 *Eden, 2026-11-01, Training (run `m05`): L+R+Down to the CPU Pilot page,
 ZR+Right sets P1 to `CPU (L5)`, L+R+X twice steps it to `CPU (L7)` (HUD tag
