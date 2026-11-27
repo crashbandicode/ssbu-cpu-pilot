@@ -40,8 +40,7 @@ Press **L+R+Down** until Online Deluxe shows the **CPU Pilot** page, then
   3 and is saved. Press it on the P1 row (Online Deluxe 0.10.1 or later) or on
   P1's controller during a match. With Deluxe 0.10.5 or later (0.2.4), L+R+X
   belongs to Deluxe's window while it shows a page with rows: on the P1 row it
-  steps the level once, on other rows it leaves the level alone. Deluxe 0.10.5
-  is not a published release yet (2026-11-13).
+  steps the level once, on other rows it leaves the level alone.
 - After a reboot P1 is you again.
 - The Auto rows don't depend on the P1 row. Auto save replay was tested with
   P1 as you and as the CPU, Auto rematch with the CPU on P1.
@@ -53,15 +52,51 @@ Options (Deluxe 0.10.0 or later):
 
 ## Install
 
-Tested on: Super Smash Bros. Ultimate 13.0.5 · Switch firmware 23.5.0 · Atmosphère 1.12.2
+CPU Pilot v0.2.4 (2026-11-13) is for players using CPU Pilot alongside Online Deluxe’s window.
 
-Build `libssbu_cpu_pilot.nro` (below) and copy it to
-`sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/` (data:
-`sd:/ultimate/ssbu-cpu-pilot/`). The page needs
-[Online Deluxe](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite)
-0.5.3 or later. If your Training Modpack build has its own P1-as-CPU option,
-leave it off while this plugin drives P1. (The Training Modpack fork built on
-this plugin's library stands down by itself when this plugin is installed.)
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [23.5.0](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [1.12.2](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.5 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.4/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Press L+R+X on Deluxe’s P1 row to step the CPU level once. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/README.md) |
+| Other rows leave the level unchanged. Hide the window for controller stepping. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/README.md) |
+| Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/docs/ONLINE.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Press L+R+X on Deluxe’s P1 row to step the CPU level once. | no | yes |
+| Other rows leave the level unchanged. Hide the window for controller stepping. | no | yes |
+| Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | no | yes (0.2.3) |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- Window-aware controls require Deluxe 0.10.5 or later. Older versions keep the previous controller behavior. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
 
 ## More
 

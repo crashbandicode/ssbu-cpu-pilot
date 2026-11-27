@@ -1,34 +1,295 @@
 # Changelog
 
-## 0.2.4 (2026-11-11), core 0.1.4
+## v0.2.4
 
-- P1's L+R+X stands down while Online Deluxe's window shows a page with rows
-  (Settings, Window Options, Plugins, the CPU Pilot page), where the press
-  belongs to the window: on the CPU Pilot page's P1 row Deluxe asks for the
-  step itself, which is now the press's one step; on any other row (for
-  example You or NetProfile on Settings) the CPU level is left alone. With the
-  window hidden, or on a page without rows (Performance, Debug), where
-  Deluxe's L+R+X does nothing, the pad steps as before.
-- The page comes from Deluxe's `ssbu_online_deluxe_overlay_state_v1` export
-  (Deluxe 0.10.5 or later; `DELUXE_ROWS_PAGE`). It is looked up at boot and,
-  after a miss, again on the worker thread at most once a second; hooks only
-  call the found address. Without the export (an older Deluxe, or none) there
-  is no rows page, and 0.2.3's rule stands: in battle the pad steps and
-  Deluxe's request for the current choice does not step again.
-- The install line reports `deluxe_overlay=found` or `missing`.
-- Core 0.1.4: the `deluxe` module (the export's struct, flags and symbol,
-  `rows_page`, `pad_steps`, `request_steps`, `Retry`).
+Changed November 11, 2026. Published November 13, 2026.
 
-## 0.2.3 (2026-11-11), core 0.1.3
+CPU Pilot v0.2.4 (2026-11-13) is for players using CPU Pilot alongside Online Deluxe’s window.
 
-- P1 as CPU in the Quickplay and Elite Smash waiting-room practice, routed as
-  in Training (`Scope::WaitingPractice`, `online::route`). When a match is
-  found, the practice's session is released without touching its objects and
-  the battle arms afresh (`online::same_scene`).
+### What you need
 
-## Earlier
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [23.5.0](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [1.12.2](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.5 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
 
-0.2.2 admits the console's Quickplay battle online; 0.2.1 shows the CPU level
-on the P1 row and steps it with L+R+X from the row; 0.2.0 puts the rows on
-their own Deluxe page; 0.1.0 is the first release. See the commit history and
-[docs/EDEN-RESULTS.md](docs/EDEN-RESULTS.md).
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.4/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Press L+R+X on Deluxe’s P1 row to step the CPU level once. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/README.md) |
+| Other rows leave the level unchanged. Hide the window for controller stepping. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/README.md) |
+| Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/docs/ONLINE.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Press L+R+X on Deluxe’s P1 row to step the CPU level once. | no | yes |
+| Other rows leave the level unchanged. Hide the window for controller stepping. | no | yes |
+| Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | no | yes (0.2.3) |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- Window-aware controls require Deluxe 0.10.5 or later. Older versions keep the previous controller behavior. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.4/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
+
+## v0.2.3
+
+CPU Pilot v0.2.3 (2026-11-11) is for players who want the CPU to practice while waiting for Quickplay.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.1 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Open the [v0.2.4 release](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/tag/v0.2.4), which includes this change.
+2. With Smash closed, copy `libssbu_cpu_pilot.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`, then restart Smash.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Set P1 to CPU in Quickplay waiting-room practice. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.3/docs/ONLINE.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Set P1 to CPU in Quickplay waiting-room practice. | no | yes |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- This tag has source only. Install v0.2.4 for the published plugin containing this change. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.3/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
+
+## v0.2.2
+
+CPU Pilot v0.2.2 (2026-11-02) is for players who want CPU control in Elite Smash.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.1 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.2/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Allow the CPU to control P1 in Elite Smash battles. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.2/docs/ONLINE.md) |
+| Keep CPU Pilot disabled in local wireless and waiting-room practice. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.2/docs/ONLINE.md) |
+| Hand P1 to the CPU and back in Training as before. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.2/README.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Allow the CPU to control P1 in Elite Smash battles. | yes | no |
+| Keep CPU Pilot disabled in local wireless and waiting-room practice. | no | no |
+| Hand P1 to the CPU and back in Training as before. | no | yes |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- Elite Smash worked on the operator’s Switch. Regular Quickplay remained untested there. Local wireless is unsupported. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.2/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
+
+## v0.2.1
+
+CPU Pilot v0.2.1 (2026-11-01) is for players who want to see and change P1’s CPU level.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.1 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.1/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Read the saved level on the P1 row. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.1/README.md) |
+| Press L+R+X on the P1 row to cycle levels 1–9. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.1/README.md) |
+| Press ZR+Left or Right to switch control and keep the level. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.1/README.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Read the saved level on the P1 row. | no | yes |
+| Press L+R+X on the P1 row to cycle levels 1–9. | no | yes |
+| Press ZR+Left or Right to switch control and keep the level. | no | yes |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- The row shortcut requires Online Deluxe 0.10.1 or later. Controller stepping still works in battle. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.1/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
+
+## v0.2.0
+
+CPU Pilot v0.2.0 (2026-11-01) is for players who want automatic online replays and rematches.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.10.0 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.0/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Open CPU Pilot’s dedicated page in Online Deluxe. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.0/README.md) |
+| Save an online replay before answering the rematch prompt. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.0/docs/RESULTS.md) |
+| Use both automatic actions with either player or CPU control. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.0/docs/RESULTS.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Open CPU Pilot’s dedicated page in Online Deluxe. | no | yes |
+| Save an online replay before answering the rematch prompt. | no | yes (diagnostic build) |
+| Use both automatic actions with either player or CPU control. | no | yes (diagnostic build) |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- P1 starts under player control after every boot. Only the player controls menus. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.2.0/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
+
+## v0.1.0
+
+CPU Pilot v0.1.0 (2026-10-31) is for players trying the game’s CPU in P1’s place.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up after failed module loads. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the logging queue during simultaneous writes. |
+| Online Deluxe (for menu controls) | [0.5.3 or later](https://git.syntaxbyexample.com/intpa/ssbu-online-deluxe-rewrite/releases/latest) | — | — |
+
+### Copy to the SD card
+
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.1.0/libssbu_cpu_pilot.nro).
+2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
+
+Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+
+Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
+
+**Update:** Replace the old NRO at that path. Keep `sd:/ultimate/ssbu-cpu-pilot/` to retain settings.
+
+**Uninstall:** Close Smash, delete `libssbu_cpu_pilot.nro` from the plugins folder above, then restart Smash.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Give P1 to the CPU, take control back, or cycle levels with L+R+X. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.1.0/README.md) |
+| Change P1 and automatic result actions on Deluxe’s Plugins page. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.1.0/README.md) |
+| Play one-on-one Quickplay with the CPU driving local inputs. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.1.0/docs/ONLINE.md) |
+| Show the CPU’s inputs with Gamepad Overlay 0.2.0. | [Details](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.1.0/README.md) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Give P1 to the CPU, take control back, or cycle levels with L+R+X. | no | yes |
+| Change P1 and automatic result actions on Deluxe’s Plugins page. | no | yes |
+| Play one-on-one Quickplay with the CPU driving local inputs. | no | yes |
+| Show the CPU’s inputs with Gamepad Overlay 0.2.0. | no | yes |
+
+“No” means no recorded test of that feature for this release.
+
+### Known limits
+
+- Eden checks used diagnostic or earlier builds. Automatic replay saving in this version is offline only. [Guide](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/src/tag/v0.1.0/docs/ONLINE.md)
+- Leave the Training Modpack’s own P1-as-CPU option off while CPU Pilot drives P1.
