@@ -111,7 +111,7 @@ CPU Pilot v0.2.2 (2026-11-02) is for players who want CPU control in Elite Smash
 1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.2/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
-Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+Alternatively, open [ssbu-cpu-pilot-v0.2.2-sd.zip](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.2/ssbu-cpu-pilot-v0.2.2-sd.zip) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
 
@@ -161,7 +161,7 @@ CPU Pilot v0.2.1 (2026-11-01) is for players who want to see and change P1’s C
 1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.1/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
-Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+Alternatively, open [ssbu-cpu-pilot-v0.2.1-sd.zip](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.1/ssbu-cpu-pilot-v0.2.1-sd.zip) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
 
@@ -211,7 +211,7 @@ CPU Pilot v0.2.0 (2026-11-01) is for players who want automatic online replays a
 1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.0/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
-Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+Alternatively, open [ssbu-cpu-pilot-v0.2.0-sd.zip](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.0/ssbu-cpu-pilot-v0.2.0-sd.zip) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
 
@@ -261,7 +261,7 @@ CPU Pilot v0.1.0 (2026-10-31) is for players trying the game’s CPU in P1’s p
 1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.1.0/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
-Alternatively, open [{z}]({base}/releases/download/{tag}/{z}) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
+Alternatively, open [ssbu-cpu-pilot-v0.1.0-sd.zip](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.1.0/ssbu-cpu-pilot-v0.1.0-sd.zip) and copy its `atmosphere/` folder to the SD root. Its `README.txt` stays on your computer.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
 
