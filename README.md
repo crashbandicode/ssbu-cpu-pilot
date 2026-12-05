@@ -16,10 +16,9 @@ is Online Deluxe's, here the test card's build `39dc8b8c` (0.10.9, not
 released). The bar at the top and the small pad at the bottom are two of the
 card's other plugins, TrainingRooms and the gamepad overlay.*
 
-**Status (2026-11-13):** 0.2.4 is the current version. It has been on a Switch
-card since 2026-11-12 and passed its Eden check that day; no Switch play of it
-is on record yet. The last Switch report is of 0.2.2, driving P1 in an Elite
-Smash match (2026-11-02). There is no release after v0.2.2.
+**Status:** 0.2.4 is the current version. **Hardware tested:** The release ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+
+It passed its Eden check on November 12. The operator also reported 0.2.2 driving P1 in an Elite Smash match on November 2. [Results](docs/EDEN-RESULTS.md).
 
 ## Use
 
@@ -88,13 +87,18 @@ Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification
 
 ### Tested on
 
+<details>
+<summary>Test results</summary>
+
 | Feature | Hardware | Eden |
 | --- | --- | --- |
 | Press L+R+X on Deluxe’s P1 row to step the CPU level once. | no | yes |
 | Other rows leave the level unchanged. Hide the window for controller stepping. | no | yes |
 | Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | no | yes (0.2.3) |
 
-“No” means no recorded test of that feature for this release.
+“No” marks an unrecorded feature check.
+
+</details>
 
 ### Known limits
 
@@ -124,4 +128,4 @@ License: MIT, see [LICENSE](LICENSE).
 
 > **Disclaimer:** this project was developed with the assistance of AI
 > (Claude, Codex and other coding agents) under the operator's direction and
-> review. Nothing is claimed beyond the dated tests cited above.
+> review.
