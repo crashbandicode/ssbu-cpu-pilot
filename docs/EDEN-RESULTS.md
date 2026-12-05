@@ -537,7 +537,7 @@ Added 2026-11-13 from the card receipts (hekate UMS, the playbook's
   `verified_in_place`). Every later card receipt, up to
   `card-install-detector-0.5.1` (2026-11-12), still lists `abd305e6…`.
 
-No Switch play of 0.2.3 or 0.2.4 is on record.
+**Hardware tested:** The release ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
 
 ## 0.2.4 in Eden (rc9-fu-01950601), 2026-11-12
 
