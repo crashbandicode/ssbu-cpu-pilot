@@ -35,8 +35,10 @@ Press **L+R+Down** until Online Deluxe shows the **CPU Pilot** page, then
 
 - **Where the CPU plays P1:** Training, offline matches, Quickplay and Elite
   Smash battles, and (since 0.2.3) the practice in Quickplay's waiting room.
-  When a match is found there, the CPU keeps P1 in the match. Not in
-  local-wireless battles. Menus stay yours. P1 wears the HUD tag `CPU Lv<n>`
+  When a match is found there, the CPU keeps P1 in the match. In a two-player
+  Local Wireless battle, the P1 setting controls your own fighter, including
+  P2 when you join as the guest. You select the fighter and ready up as usual.
+  [Watch the guest pilot play](docs/ONLINE.md#local-wireless-on-1305). Menus stay yours. P1 wears the HUD tag `CPU Lv<n>`
   (the waiting-room practice shows no tag).
 - **Level:** **L+R+X** steps it 1 → 9 → 1 while the CPU plays P1. It starts at
   3 and is saved. Press it on the P1 row (Online Deluxe 0.10.1 or later) or on

@@ -17,7 +17,7 @@ d1/phase and supplies d0 to analysis (`0x30e694..0x30e6b4`); native completion
 writes phase 2 at `0x3119cc`. A deep private-copy strategy A has not been
 proved feasible or impossible.
 
-Admission requires initialized game mode and a Quickplay battle: mode
+Quickplay admission requires initialized game mode and a Quickplay battle: mode
 `0x07010101` (Quickplay) or `0x07010400` (Elite Smash, which the game promotes
 the Quickplay mode to), with the battle melee `0x0e` (Eden's Quickplay) or
 `0x10` (Elite on a Switch, 2026-11-02); the mode's top bit is ignored. Then
@@ -25,7 +25,7 @@ exactly two loaded human controllers and exactly one observed FIM slot.
 0.2.1 admitted only `0x0e`/`0x07010101`, so in Elite on a Switch it never
 armed. Since 0.2.2 the waiting practice (melee `0x0d`, any mode) and a
 local-wireless battle (melee `0x01`, mode `0x02010000`; local Smash on one
-console is melee `0x00`) are never offline: the pilot stays off there. Only
+console is melee `0x00`) were excluded from the offline path in that release. Only
 `0x0e`/`0x07010101` has run in Eden. On the Switch the operator reported 0.2.2
 working in an Elite Smash match (2026-11-02, log not read back); a regular
 Quickplay battle has not run on a Switch.
@@ -41,6 +41,23 @@ objects, and the battle admits and arms as above.
 Controller slots are resolved to entries, never assumed to equal entry IDs.
 Native controller back-links, scripts, operation flags and slot mirrors are
 validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
+
+## Local Wireless on 13.0.5
+
+A Local Wireless battle uses melee `0x01` and mode `0x02010000`. It uses the same
+two-player controller binding, native AI analysis and state restoration as Quickplay.
+The pilot accepts a mapping call only from the network producer, identified by
+the main-relative return address `0x1755254` on the verified game version.
+The bulk caller returns to `0x17546f8` and passes through. The waiting room
+continues to use the player's controls.
+
+In a stock Eden room the guest pilot played Isabelle against a stationary Simon.
+Both seats recorded one KO, 71% damage given and detector end frame 3087. The
+clip shows the guest approaching and attacking without controller input.
+
+<video src="media/local-wireless.mp4" autoplay muted loop playsinline controls></video>
+
+[Open the clip](media/local-wireless.mp4)
 
 ## State accounting
 
