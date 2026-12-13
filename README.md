@@ -57,7 +57,7 @@ Options (Deluxe 0.10.0 or later):
 
 ## Install
 
-CPU Pilot v0.2.5 supports both host and guest fighters in Local Wireless matches on Smash 13.0.5.
+CPU Pilot v0.2.5 supports both host and guest fighters in Local Wireless matches on Smash 13.0.5. It works alongside TrainingRooms in either load order and logs `local_wireless=driven` once per match when it first writes fighter input.
 
 ### What you need
 
