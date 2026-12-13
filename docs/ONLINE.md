@@ -51,9 +51,14 @@ the main-relative return address `0x1755254` on the verified game version.
 The bulk caller returns to `0x17546f8` and passes through. The waiting room
 continues to use the player's controls.
 
-In a stock Eden room the guest pilot played Isabelle against a stationary Simon.
-Both seats recorded one KO, 71% damage given and detector end frame 3087. The
-clip shows the guest approaching and attacking without controller input.
+In three stock Eden room matches on December 13, 2026, the host and guest agreed on
+placements, damage, KOs and detector end frames. With the guest pilot alone,
+Isabelle recorded one KO and 71% damage against Simon (peer end frame 3086).
+With the host pilot alone, Simon beat Shulk (1011). With both pilots enabled,
+Shulk beat Simon (3482). The guest left the native room after each match.
+
+*December 13, 2026 · Eden · release 04bfe74. Guest Isabelle closes in and
+attacks Simon without controller input.*
 
 <video src="media/local-wireless.mp4" autoplay muted loop playsinline controls></video>
 
