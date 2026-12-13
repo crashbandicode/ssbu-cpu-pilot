@@ -559,4 +559,22 @@ cursor; Training. Row
 - The boot's 14 rows all passed. A Performance page was not reached (the
   card's Deluxe INI hides it); the host tests cover it.
 
+## Local Wireless stock rooms · 2026-12-13
+
+Repository: intpa/ssbu-cpu-pilot
+Commit: 04bfe74b1d1dd31bd944f6dbfc35cab4ce1e64e5
+
+The two workspace test binaries passed 107 tests on XPS. The core crate recorded
+these results in the release gate test log.
+
+| Test | Result |
+| --- | --- |
+| `online::tests::local_wireless_caller_is_station_owned` | PASS |
+| `online::tests::local_wireless_uses_network_route` | PASS |
+
+Release run `pilot-lw-stock-01` used guest-only, host-only and both-seat pilots
+in stock rooms. Both peers reported `desync_seen=0` and the same peer end frame
+in each match (3086, 1011, 3482). Both result cards agreed and the guest left
+after each match. [Match results and gameplay clip](ONLINE.md#local-wireless-on-1305).
+
 {% endraw %}

@@ -17,9 +17,9 @@ is Online Deluxe's, here the test card's build `39dc8b8c` (0.10.9, not
 released). The bar at the top and the small pad at the bottom are two of the
 card's other plugins, TrainingRooms and the gamepad overlay.*
 
-**Status:** 0.2.4 is the current version. **Hardware tested:** The release ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+**Status:** 0.2.5 adds CPU control in Local Wireless battles. **Hardware tested:** Version 0.2.4 ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
 
-It passed its Eden check on November 12. The operator also reported 0.2.2 driving P1 in an Elite Smash match on November 2. [Results](docs/EDEN-RESULTS.md).
+The Local Wireless implementation passed five two-player Eden matches. Version 0.2.4 passed its Eden check on November 12. The operator also reported 0.2.2 driving P1 in an Elite Smash match on November 2. [Results](docs/EDEN-RESULTS.md).
 
 ## Use
 
@@ -36,8 +36,10 @@ Press **L+R+Down** until Online Deluxe shows the **CPU Pilot** page, then
 
 - **Where the CPU plays P1:** Training, offline matches, Quickplay and Elite
   Smash battles, and (since 0.2.3) the practice in Quickplay's waiting room.
-  When a match is found there, the CPU keeps P1 in the match. Not in
-  local-wireless battles. Menus stay yours. P1 wears the HUD tag `CPU Lv<n>`
+  When a match is found there, the CPU keeps P1 in the match. In a two-player
+  Local Wireless battle, the P1 setting controls your own fighter, including
+  P2 when you join as the guest. You select the fighter and ready up as usual.
+  [Watch the guest pilot play](docs/ONLINE.md#local-wireless-on-1305). Menus stay yours. P1 wears the HUD tag `CPU Lv<n>`
   (the waiting-room practice shows no tag).
 - **Level:** **L+R+X** steps it 1 → 9 → 1 while the CPU plays P1. It starts at
   3 and is saved. Press it on the P1 row (Online Deluxe 0.10.1 or later) or on
@@ -55,7 +57,7 @@ Options (Deluxe 0.10.0 or later):
 
 ## Install
 
-CPU Pilot v0.2.4 (2026-11-13) is for players using CPU Pilot alongside Online Deluxe’s window.
+CPU Pilot v0.2.5 supports both host and guest fighters in Local Wireless matches on Smash 13.0.5.
 
 ### What you need
 
@@ -69,7 +71,7 @@ CPU Pilot v0.2.4 (2026-11-13) is for players using CPU Pilot alongside Online De
 
 ### Copy to the SD card
 
-1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.4/libssbu_cpu_pilot.nro).
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.5/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
@@ -82,6 +84,7 @@ Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification
 
 | Change | Guide |
 | --- | --- |
+| Let the CPU play your fighter when hosting or joining a Local Wireless match. | [Local Wireless](docs/ONLINE.md#local-wireless-on-1305) |
 | Press L+R+X on Deluxe’s P1 row to step the CPU level once. | [Details](README.md) |
 | Other rows leave the level unchanged. Hide the window for controller stepping. | [Details](README.md) |
 | Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | [Details](docs/ONLINE.md) |
@@ -93,6 +96,7 @@ Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification
 
 | Feature | Hardware | Eden |
 | --- | --- | --- |
+| CPU plays the local fighter on either seat in Local Wireless. | Pending | Five matches |
 | Press L+R+X on Deluxe’s P1 row to step the CPU level once. | no | yes |
 | Other rows leave the level unchanged. Hide the window for controller stepping. | no | yes |
 | Enable CPU control in Quickplay waiting-room practice, introduced in 0.2.3. | no | yes (0.2.3) |
