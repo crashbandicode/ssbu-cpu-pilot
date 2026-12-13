@@ -2,6 +2,8 @@
 
 ## v0.2.5
 
+- Fixed Local Wireless control when TrainingRooms loads first. Either load order works. The pilot logs `local_wireless=driven` once per match after its first mapped input write.
+
 - The CPU can now drive your own fighter in a two-player Local Wireless match on Smash 13.0.5, whether you host or join. Select your fighter and ready up as usual.
 - If the pilot cannot verify the local network input producer, it leaves the input untouched and logs `local_wireless=mapping_skipped reason=unverified_producer` once.
 - Five Eden matches covered guest-only, host-only and both-seat pilots, including Eden Connect as guest and host. Both peers agreed on results and detector end frames in all five.
