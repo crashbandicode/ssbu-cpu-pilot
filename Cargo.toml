@@ -11,6 +11,7 @@ titleid = "01006A800016E000"
 
 [workspace]
 members = ["core"]
+default-members = [".", "core"]
 
 [features]
 # Eden-only diagnostics (per-event lines, diag.txt switches); never in the shipped NRO.

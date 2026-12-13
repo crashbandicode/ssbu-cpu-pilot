@@ -603,13 +603,7 @@ pub struct PilotStateV1 {
     pub abi_version: u32,
     /// `Settings::pack`.
     pub settings: u32,
-    /// FIM_VALID precedes all native calls inside the mapper. Bind its x30 to the
-/// same invocation at FIM_EXIT using the still-live native frame pointer.
-static FIM_PRODUCER_FRAME: AtomicUsize = AtomicUsize::new(0);
-static LW_SITE_OK: AtomicBool = AtomicBool::new(false);
-// 0 = no refusal, 1 = pending, 2 = logged by the existing writer thread.
-static LW_CALLER_NOTICE: AtomicU8 = AtomicU8::new(0);
-/// 0 while P1 is the player, else the CPU level driving P1.
+    /// 0 while P1 is the player, else the CPU level driving P1.
     pub armed_level: u8,
     pub _reserved: [u8; 7],
     /// The last input the CPU gave P1: the 8-byte `MappedInputs` image.
