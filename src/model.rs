@@ -704,9 +704,7 @@ mod tests {
 
     #[test]
     fn version_is_the_patch() {
-        // 0.2.4: the pad's L+R+X stands down under Online Deluxe's window;
-        // a patch on 0.2.3.
-        assert_eq!(VERSION, "0.2.4");
+        assert_eq!(VERSION, "0.2.5");
     }
 
     #[test]
