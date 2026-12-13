@@ -9,6 +9,7 @@ pub enum Scope {
     WaitingPractice,
     Online1v1,
     Unsupported,
+    LocalWireless,
 }
 
 /// What the final-input-mapping hook does with one controller slot's mapping.
@@ -33,7 +34,7 @@ pub const fn route(scope: Scope, slot: u8) -> Route {
                 Route::Skip
             }
         }
-        Scope::Online1v1 => Route::Online,
+        Scope::Online1v1 | Scope::LocalWireless => Route::Online,
         Scope::Unsupported => Route::Off,
     }
 }
@@ -64,9 +65,8 @@ pub const WAITING_PRACTICE_MELEE: u8 = 0x0d;
 pub const LOCAL_WIRELESS_BATTLE: (u8, u32) = (0x01, 0x0201_0000);
 
 /// The audited online battle scope (a Quickplay or Elite battle) and the
-/// waiting practice of those modes (since 0.2.3); never a local-wireless
-/// battle or waiting practice (other consoles share it, and it has no online
-/// isolation), other online modes, or an uninitialized game-mode singleton.
+/// waiting practice of those modes. Local Wireless battles have their own scope;
+/// their waiting practice, other online modes and uninitialized modes stay off.
 /// The mode's top bit is ignored: any `0x07xxxxxx` mode is online and never
 /// offline.
 pub const fn scope(initialized: bool, melee: u8, mode: u32) -> Scope {
@@ -75,19 +75,28 @@ pub const fn scope(initialized: bool, melee: u8, mode: u32) -> Scope {
     let quickplay = mode == QUICKPLAY_MODE || mode == ELITE_MODE;
     if !initialized {
         Scope::Unsupported
+    } else if melee == LOCAL_WIRELESS_BATTLE.0 && mode == LOCAL_WIRELESS_BATTLE.1 {
+        Scope::LocalWireless
     } else if battle && quickplay {
         Scope::Online1v1
     } else if melee == WAITING_PRACTICE_MELEE && quickplay {
         Scope::WaitingPractice
     } else if melee == ONLINE_BATTLE_MELEE[0]
         || melee == WAITING_PRACTICE_MELEE
-        || (melee == LOCAL_WIRELESS_BATTLE.0 && mode == LOCAL_WIRELESS_BATTLE.1)
         || mode >> 24 == 7
     {
         Scope::Unsupported
     } else {
         Scope::Offline
     }
+}
+
+/// At the network producer's call, x30 still names the instruction after BL.
+pub const PRODUCER_RETURN: usize = 0x1755254;
+
+/// Only the station-owned mapping may reach the pilot in a Local Wireless battle.
+pub fn caller_allowed(scope: Scope, caller: Option<usize>) -> bool {
+    scope != Scope::LocalWireless || caller == Some(PRODUCER_RETURN)
 }
 
 pub fn local_slot(mask: u8) -> Option<u8> {
@@ -191,7 +200,7 @@ mod tests {
     fn local_wireless_battles_and_waiting_practice_are_never_offline() {
         // Local wireless (LDN): waiting practice melee 0x0d, battle melee 0x01,
         // both in mode 0x02010000; local Smash on one console is melee 0x00.
-        assert_eq!(scope(true, 0x01, 0x02010000), Scope::Unsupported);
+        assert_eq!(scope(true, 0x01, 0x02010000), Scope::LocalWireless);
         assert_eq!(scope(true, 0x0d, 0x02010000), Scope::Unsupported);
         assert_eq!(scope(true, 0x00, 0x02010000), Scope::Offline);
         // Training (melee 0x20, mode 0x04040000) stays offline.
@@ -208,7 +217,28 @@ mod tests {
         assert_eq!(scope(true, 0x00, 0x82010000), Scope::Offline);
     }
 
-    const SCOPES: [Scope; 4] = [Scope::Offline, Scope::WaitingPractice, Scope::Online1v1, Scope::Unsupported];
+    const SCOPES: [Scope; 5] = [Scope::Offline, Scope::WaitingPractice, Scope::Online1v1, Scope::Unsupported, Scope::LocalWireless];
+
+    #[test]
+    fn local_wireless_caller_is_station_owned() {
+        for scope in SCOPES {
+            for caller in [Some(PRODUCER_RETURN), Some(0x17546f8), Some(0), None] {
+                assert_eq!(caller_allowed(scope, caller), scope != Scope::LocalWireless || caller == Some(0x1755254));
+            }
+        }
+    }
+
+    #[test]
+    fn local_wireless_uses_network_route() {
+        assert_eq!(scope(false, 1, 0x02010000), Scope::Unsupported);
+        for mode in [0x02010000, 0x82010000] {
+            let wireless = scope(true, 1, mode);
+            assert_eq!(wireless, Scope::LocalWireless);
+            for slot in 0..=u8::MAX {
+                assert_eq!(route(wireless, slot), route(Scope::Online1v1, slot));
+            }
+        }
+    }
 
     #[test]
     fn the_waiting_practice_is_its_own_scope() {
@@ -262,7 +292,7 @@ mod tests {
             (0x0e, 0x07010101, Route::Online),
             (0x10, 0x07010400, Route::Online),
             (0x0e, 0x87010400, Route::Online),
-            (0x01, 0x02010000, Route::Off),
+            (0x01, 0x02010000, Route::Online),
             (0x0d, 0x02010000, Route::Off),
             (0x0e, 0x07010102, Route::Off),
             (0x0c, 0x07010101, Route::Off),

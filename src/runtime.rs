@@ -77,6 +77,12 @@ static SETTINGS: SharedSettings = SharedSettings::new(Settings {
 static DIRTY: AtomicBool = AtomicBool::new(false);
 /// Set (1 + controller present) at `fim_valid`, consumed at `fim_exit`.
 static FIM_CALL: AtomicU8 = AtomicU8::new(0);
+/// FIM_VALID precedes all native calls inside the mapper. Bind its x30 to the
+/// same invocation at FIM_EXIT using the still-live native frame pointer.
+static FIM_PRODUCER_FRAME: AtomicUsize = AtomicUsize::new(0);
+static LW_SITE_OK: AtomicBool = AtomicBool::new(false);
+// 0 = no refusal, 1 = pending, 2 = logged by the existing writer thread.
+static LW_CALLER_NOTICE: AtomicU8 = AtomicU8::new(0);
 /// 0 while P1 is the player, else the CPU level driving P1.
 static ARMED_LEVEL: AtomicU8 = AtomicU8::new(0);
 /// The last input the CPU gave P1 (`pad::pack`).
@@ -313,6 +319,13 @@ unsafe fn release(p: &mut Pilot, seen: &Seen) {
 /// the exit; `x3` (the controller struct) decides whether `x20` is loaded.
 unsafe extern "C" fn fim_valid(ctx: &mut InlineCtx) {
     let controller = ctx.registers[3].x() != 0;
+    let caller = (ctx.registers[30].x() as usize).checked_sub(base());
+    let frame = if scopes::caller_allowed(Scope::LocalWireless, caller) {
+        ctx.registers[29].x() as usize
+    } else {
+        0
+    };
+    FIM_PRODUCER_FRAME.store(frame, Ordering::Relaxed);
     FIM_CALL.store(1 + u8::from(controller), Ordering::Release);
 }
 
@@ -328,6 +341,13 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
         return;
     }
     let scope = native::scope(base());
+    if scope == Scope::LocalWireless {
+        let frame = FIM_PRODUCER_FRAME.load(Ordering::Relaxed);
+        if !LW_SITE_OK.load(Ordering::Acquire) || frame == 0 || frame != ctx.registers[29].x() as usize {
+            let _ = LW_CALLER_NOTICE.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+            return;
+        }
+    }
     if scopes::route(scope, slot as u8) == Route::Skip {
         return;
     }
@@ -583,7 +603,13 @@ pub struct PilotStateV1 {
     pub abi_version: u32,
     /// `Settings::pack`.
     pub settings: u32,
-    /// 0 while P1 is the player, else the CPU level driving P1.
+    /// FIM_VALID precedes all native calls inside the mapper. Bind its x30 to the
+/// same invocation at FIM_EXIT using the still-live native frame pointer.
+static FIM_PRODUCER_FRAME: AtomicUsize = AtomicUsize::new(0);
+static LW_SITE_OK: AtomicBool = AtomicBool::new(false);
+// 0 = no refusal, 1 = pending, 2 = logged by the existing writer thread.
+static LW_CALLER_NOTICE: AtomicU8 = AtomicU8::new(0);
+/// 0 while P1 is the player, else the CPU level driving P1.
     pub armed_level: u8,
     pub _reserved: [u8; 7],
     /// The last input the CPU gave P1: the 8-byte `MappedInputs` image.
@@ -966,6 +992,9 @@ extern "C" fn worker_main(_: *mut skyline::libc::c_void) {
     let mut round = 0u32;
     loop {
         unsafe { nn::os::SleepThread(nn::TimeSpan { nanoseconds: 200_000_000 }) };
+        if LW_CALLER_NOTICE.compare_exchange(1, 2, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+            append_log(b"local_wireless=mapping_skipped reason=unverified_producer\n");
+        }
         if DIRTY.swap(false, Ordering::AcqRel) {
             save_settings();
         }
@@ -1053,7 +1082,7 @@ pub fn main() {
     let mut report = Line::<768>::new();
     let _ = write!(report, "{} plugin={}/{}", tick(), model::PLUGIN, model::VERSION);
     if !version_is_supported() {
-        let _ = write!(report, " result=unsupported_version");
+        let _ = write!(report, " local_wireless=off result=unsupported_version");
         report_install(&mut report);
         return;
     }
@@ -1067,7 +1096,12 @@ pub fn main() {
     if !mode_ok {
         let _ = write!(report, " site={} guard=mismatch online=off", model::MODE_GLOBALS.name);
     }
-    unsafe { online_hooks::install(&mut report, result == "installed" && mode_ok) };
+    let network_hooks = unsafe { online_hooks::install(&mut report, result == "installed" && mode_ok) };
+    let producer_ok = unsafe { site_usable(&model::LW_PRODUCER) };
+    LW_SITE_OK.store(network_hooks && mode_ok && producer_ok, Ordering::Release);
+    if !producer_ok {
+        let _ = write!(report, " site=lw_producer guard=mismatch local_wireless=off");
+    }
     unsafe { crate::results::install(&mut report, results_frame) };
     let _ = write!(report, " result={result} heap_allocations={}", HEAP_ALLOCATIONS.load(Ordering::Relaxed));
     // The Deluxe SDK allocates while registering; that count is kept apart

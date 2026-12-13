@@ -4,6 +4,7 @@ use super::*;
 use ssbu_cpu_pilot_core::online::{self, Route, Scope, Stage};
 
 struct Lease {
+    scope: Scope,
     manager: usize,
     slot: u8,
     service: usize,
@@ -83,6 +84,7 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         if stage_id != -1 && stage_id != 0x138 {
             if let Some(progress) = Stage::start(SETTINGS.load().pilot, true, phase, d0) {
                 *LEASE.0.get() = Some(Lease {
+                    scope,
                     manager,
                     slot: n.slot,
                     service: n.service,
@@ -117,7 +119,7 @@ pub(super) unsafe extern "C" fn begin(ctx: &mut InlineCtx) {
     let owner = ctx.registers[19].x() as usize;
     // Validate every borrowed singleton before touching it. A lease survives
     // pilot Off and stock loss, but never the scene/service that owns its data.
-    if native::scope(base()) != Scope::Online1v1
+    if native::scope(base()) != lease.scope
         || manager() != Some(lease.manager)
         || call_bool(&IS_RESULT_MODE, lease.manager)
         || read_usize(base() + native::offsets::AI_SERVICE) != owner
