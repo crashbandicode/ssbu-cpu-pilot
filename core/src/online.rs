@@ -93,6 +93,8 @@ pub const fn scope(initialized: bool, melee: u8, mode: u32) -> Scope {
 
 /// At the network producer's call, x30 still names the instruction after BL.
 pub const PRODUCER_RETURN: usize = 0x1755254;
+/// Ordinary bulk mapping, which passes through silently.
+pub const BULK_RETURN: usize = 0x17546f8;
 
 /// Only the station-owned mapping may reach the pilot in a Local Wireless battle.
 pub fn caller_allowed(scope: Scope, caller: Option<usize>) -> bool {
@@ -222,7 +224,7 @@ mod tests {
     #[test]
     fn local_wireless_caller_is_station_owned() {
         for scope in SCOPES {
-            for caller in [Some(PRODUCER_RETURN), Some(0x17546f8), Some(0), None] {
+            for caller in [Some(PRODUCER_RETURN), Some(BULK_RETURN), Some(0), None] {
                 assert_eq!(caller_allowed(scope, caller), scope != Scope::LocalWireless || caller == Some(0x1755254));
             }
         }

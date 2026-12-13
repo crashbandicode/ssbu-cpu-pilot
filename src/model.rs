@@ -54,6 +54,12 @@ impl Site {
 
     /// Whether a called function can be used as it is now.
     pub fn usable(&self, words: &[u32; chain::WORDS], address: u64) -> bool {
+        if self.offset == LW_PRODUCER.offset {
+            // The station producer shares +0x1c and +0x34 with inline hooks.
+            // Keep every other word exact, including the mapper BL at +0x30.
+            return self.stock().iter().zip(words).enumerate()
+                .all(|(i, (stock, live))| matches!(i, 7 | 13) || stock == live);
+        }
         let kept = if self.kind == Kind::Relied { chain::WORDS } else { 0 };
         chain::usable(&self.stock(), words, address, kept)
     }
@@ -692,6 +698,16 @@ impl<const N: usize> core::fmt::Write for Line<N> {
 mod tests {
     use super::*;
     use core::fmt::Write as _;
+
+    #[test]
+    fn producer_guard_checks_every_unshared_word() {
+        let stock = LW_PRODUCER.stock();
+        for i in 0..stock.len() {
+            let mut live = stock;
+            live[i] ^= 1;
+            assert_eq!(LW_PRODUCER.usable(&live, 0), matches!(i, 7 | 13));
+        }
+    }
 
     #[test]
     fn version() {

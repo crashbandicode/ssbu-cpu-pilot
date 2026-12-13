@@ -75,11 +75,16 @@ static SETTINGS: SharedSettings = SharedSettings::new(Settings {
 /// P1 or the level changed (the pad's L+R+X, or the P1 row); the worker saves
 /// `config.ini`.
 static DIRTY: AtomicBool = AtomicBool::new(false);
-/// Set (1 + controller present) at `fim_valid`, consumed at `fim_exit`.
+const BULK_CALL: u8 = 4;
+/// Set (1 + controller present, plus the bulk bit) at entry, consumed at exit.
 static FIM_CALL: AtomicU8 = AtomicU8::new(0);
 /// FIM_VALID precedes all native calls inside the mapper. Bind its x30 to the
 /// same invocation at FIM_EXIT using the still-live native frame pointer.
 static FIM_PRODUCER_FRAME: AtomicUsize = AtomicUsize::new(0);
+// Published by the first pilot write and drained by the existing log worker.
+static LW_CONTROL_SLOT: AtomicU8 = AtomicU8::new(0);
+static LW_CONTROL_ADMITTED: AtomicU64 = AtomicU64::new(0);
+static LW_CONTROL_INPUT: AtomicU64 = AtomicU64::new(0);
 static LW_SITE_OK: AtomicBool = AtomicBool::new(false);
 // 0 = no refusal, 1 = pending, 2 = logged by the existing writer thread.
 static LW_CALLER_NOTICE: AtomicU8 = AtomicU8::new(0);
@@ -108,6 +113,8 @@ const SYM_RESULT_MODE: &[u8] =
 struct Pilot {
     session: Session,
     combo: Combo,
+    lw_admitted: u64,
+    lw_written: bool,
     armed: Option<Native>,
     /// The scope `armed` was armed in (`scopes::same_scene`).
     armed_scope: Scope,
@@ -120,6 +127,8 @@ struct Pilot {
 static PILOT: Owned<Pilot> = Owned(UnsafeCell::new(Pilot {
     session: Session::new(),
     combo: Combo::new(),
+    lw_admitted: 0,
+    lw_written: false,
     armed: None,
     armed_scope: Scope::Unsupported,
     old_rank: 0,
@@ -234,7 +243,15 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
     }
     let wanted = SETTINGS.load();
     let seen = online_runtime::observe(slot, scope);
-    if STALE.swap(false, Ordering::AcqRel) {
+    let stale = STALE.swap(false, Ordering::AcqRel);
+    if stale || scope != Scope::LocalWireless {
+        p.lw_admitted = 0;
+        p.lw_written = false;
+    }
+    if scope == Scope::LocalWireless && p.lw_admitted == 0 {
+        p.lw_admitted = tick();
+    }
+    if stale {
         // The battle the session was armed in ended (see `watch_battle_end`):
         // release on the objects only if they are still the armed ones, and
         // start this battle's session afresh.
@@ -276,7 +293,14 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
     };
     let input = native::think(base(), n, &mut p.stream);
     *out = input;
-    LAST_INPUT.store(pad::pack(input), Ordering::Release);
+    let packed = pad::pack(input);
+    LAST_INPUT.store(packed, Ordering::Release);
+    if scope == Scope::LocalWireless && !p.lw_written {
+        p.lw_written = true;
+        LW_CONTROL_ADMITTED.store(p.lw_admitted, Ordering::Relaxed);
+        LW_CONTROL_INPUT.store(packed, Ordering::Relaxed);
+        LW_CONTROL_SLOT.store(slot + 1, Ordering::Release);
+    }
     ARMED_LEVEL.store(level, Ordering::Release);
 }
 
@@ -326,7 +350,8 @@ unsafe extern "C" fn fim_valid(ctx: &mut InlineCtx) {
         0
     };
     FIM_PRODUCER_FRAME.store(frame, Ordering::Relaxed);
-    FIM_CALL.store(1 + u8::from(controller), Ordering::Release);
+    let bulk = if caller == Some(scopes::BULK_RETURN) { BULK_CALL } else { 0 };
+    FIM_CALL.store((1 + u8::from(controller)) | bulk, Ordering::Release);
 }
 
 /// `0x1751ce8`: `*out` is complete, still before input packing/transmission.
@@ -342,6 +367,9 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     }
     let scope = native::scope(base());
     if scope == Scope::LocalWireless {
+        if marker & BULK_CALL != 0 {
+            return;
+        }
         let frame = FIM_PRODUCER_FRAME.load(Ordering::Relaxed);
         if !LW_SITE_OK.load(Ordering::Acquire) || frame == 0 || frame != ctx.registers[29].x() as usize {
             let _ = LW_CALLER_NOTICE.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
@@ -351,7 +379,7 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     if scopes::route(scope, slot as u8) == Route::Skip {
         return;
     }
-    let controller = if marker == 2 { ctx.registers[20].x() as usize } else { 0 };
+    let controller = if marker & !BULK_CALL == 2 { ctx.registers[20].x() as usize } else { 0 };
     let raw = if controller != 0 && controller % 8 == 0 {
         read_u32(controller + 8)
     } else {
@@ -986,6 +1014,14 @@ extern "C" fn worker_main(_: *mut skyline::libc::c_void) {
     let mut round = 0u32;
     loop {
         unsafe { nn::os::SleepThread(nn::TimeSpan { nanoseconds: 200_000_000 }) };
+        let slot = LW_CONTROL_SLOT.swap(0, Ordering::Acquire);
+        if slot != 0 {
+            let mut line = Line::<144>::new();
+            let admitted = LW_CONTROL_ADMITTED.load(Ordering::Relaxed);
+            let input = LW_CONTROL_INPUT.load(Ordering::Relaxed);
+            let _ = writeln!(line, "local_wireless=driven first_producer_tick={admitted} slot={} first_write=0x{input:016x}", slot - 1);
+            append_log(line.as_bytes());
+        }
         if LW_CALLER_NOTICE.compare_exchange(1, 2, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
             append_log(b"local_wireless=mapping_skipped reason=unverified_producer\n");
         }
