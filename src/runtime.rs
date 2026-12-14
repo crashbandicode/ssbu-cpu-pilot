@@ -7,6 +7,7 @@
 //! Analysis uses an isolated AI RNG lease; decisions replace mapped input
 //! before the normal pack/send path.
 use crate::chain::{self, hook::Outcome, Entry};
+use crate::chain::observation::{self, CHANGED, EXIT_SEEN, VALID_SEEN, WAITING};
 use crate::model::{self, buttons, Kind, Line, Site, TagSlot, TagWrite};
 use core::cell::UnsafeCell;
 use core::fmt::Write as _;
@@ -94,6 +95,21 @@ static ARMED_LEVEL: AtomicU8 = AtomicU8::new(0);
 static LAST_INPUT: AtomicU64 = AtomicU64::new(0);
 /// Hooks installed and every called site usable.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+// Published only for two byte-identical registrations in an opted-in profile.
+static FIM_OBSERVATION: AtomicU8 = AtomicU8::new(0);
+
+unsafe fn stock_window(site: &Site) -> bool {
+    // The installer range-checked this exact window before registering the callback.
+    chain::hook::words_at((base() + site.offset) as u64) == site.stock()
+}
+
+unsafe fn observe_dispatch(site: &Site, bit: u8) {
+    let state = FIM_OBSERVATION.load(Ordering::Acquire);
+    if state & (WAITING | CHANGED | bit) == WAITING {
+        FIM_OBSERVATION.fetch_or(if stock_window(site) { bit } else { CHANGED }, Ordering::AcqRel);
+    }
+}
 
 /// Game functions resolved by exported symbol at boot.
 static MANAGER_SLOT: AtomicUsize = AtomicUsize::new(0);
@@ -342,6 +358,9 @@ unsafe fn release(p: &mut Pilot, seen: &Seen) {
 /// `0x1750df0`: the index is not -1, so `x19`/`x23` will hold out/index at
 /// the exit; `x3` (the controller struct) decides whether `x20` is loaded.
 unsafe extern "C" fn fim_valid(ctx: &mut InlineCtx) {
+    if !ACTIVE.load(Ordering::Acquire) {
+        observe_dispatch(&model::FIM_VALID, VALID_SEEN);
+    }
     let controller = ctx.registers[3].x() != 0;
     let caller = (ctx.registers[30].x() as usize).checked_sub(base());
     let frame = if scopes::caller_allowed(Scope::LocalWireless, caller) {
@@ -357,7 +376,11 @@ unsafe extern "C" fn fim_valid(ctx: &mut InlineCtx) {
 /// `0x1751ce8`: `*out` is complete, still before input packing/transmission.
 unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     let marker = FIM_CALL.swap(0, Ordering::AcqRel);
-    if marker == 0 || !ACTIVE.load(Ordering::Acquire) {
+    if !ACTIVE.load(Ordering::Acquire) {
+        observe_dispatch(&model::FIM_EXIT, EXIT_SEEN);
+        return;
+    }
+    if marker == 0 {
         return;
     }
     let out = ctx.registers[19].x() as usize;
@@ -366,6 +389,11 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
         return;
     }
     let scope = native::scope(base());
+    if matches!(scope, Scope::LocalWireless | Scope::Online1v1)
+        && FIM_OBSERVATION.load(Ordering::Acquire) != 0 && !online_hooks::confirmed()
+    {
+        return;
+    }
     if scope == Scope::LocalWireless {
         if marker & BULK_CALL != 0 {
             return;
@@ -1012,8 +1040,30 @@ extern "C" fn worker_main(_: *mut skyline::libc::c_void) {
     let mut tail = 0;
     #[cfg(feature = "diag")]
     let mut round = 0u32;
+    let mut last_observation = WAITING;
     loop {
         unsafe { nn::os::SleepThread(nn::TimeSpan { nanoseconds: 200_000_000 }) };
+        let observation = FIM_OBSERVATION.load(Ordering::Acquire);
+        if observation != 0 && observation != last_observation {
+            last_observation = observation;
+            let line = if observation & CHANGED != 0 {
+                "confirmation=none result=not_installed reason=changed_fighter_window"
+            } else if observation::pair_seen(observation) {
+                if unsafe { stock_window(&model::FIM_VALID) && stock_window(&model::FIM_EXIT) } {
+                    ACTIVE.store(true, Ordering::Release);
+                    "confirmation=observed result=installed"
+                } else {
+                    "confirmation=none result=not_installed reason=changed_fighter_window"
+                }
+            } else if observation & VALID_SEEN != 0 {
+                "result=awaiting_callbacks missing=fim_exit"
+            } else {
+                "result=awaiting_callbacks missing=fim_valid"
+            };
+            let mut report = Line::<768>::new();
+            let _ = write!(report, "{} {line}", tick());
+            report_install(&mut report);
+        }
         let slot = LW_CONTROL_SLOT.swap(0, Ordering::Acquire);
         if slot != 0 {
             let mut line = Line::<144>::new();
@@ -1126,7 +1176,7 @@ pub fn main() {
     if !mode_ok {
         let _ = write!(report, " site={} guard=mismatch online=off", model::MODE_GLOBALS.name);
     }
-    let network_hooks = unsafe { online_hooks::install(&mut report, result == "installed" && mode_ok) };
+    let network_hooks = unsafe { online_hooks::install(&mut report, matches!(result, "installed" | "awaiting_callbacks") && mode_ok) };
     let producer_ok = unsafe { site_usable(&model::LW_PRODUCER) };
     LW_SITE_OK.store(network_hooks && mode_ok && producer_ok, Ordering::Release);
     if !producer_ok {
@@ -1136,7 +1186,7 @@ pub fn main() {
     let _ = write!(report, " result={result} heap_allocations={}", HEAP_ALLOCATIONS.load(Ordering::Relaxed));
     // The Deluxe SDK allocates while registering; that count is kept apart
     // from the hooks' (which never allocate).
-    if result == "installed" {
+    if result == "installed" || result == "awaiting_callbacks" {
         let before = HEAP_ALLOCATIONS.load(Ordering::Relaxed);
         let menu = menu::register_rows();
         let _ = write!(
@@ -1149,6 +1199,7 @@ pub fn main() {
         let _ = write!(report, " deluxe_overlay={}", if overlay { "found" } else { "missing" });
         if !start_worker() {
             let _ = write!(report, " worker=not_started");
+            FIM_OBSERVATION.store(0, Ordering::Release);
         }
     }
     report_install(&mut report);
@@ -1189,20 +1240,37 @@ unsafe fn install(report: &mut Line<768>) -> &'static str {
         u8::from(loaded.auto_rematch),
         u8::from(loaded.auto_save_replay)
     );
-    let (entry, outcome) = hook(&model::FIM_VALID, fim_valid);
-    let _ = write!(report, " fim_valid={}/{}", entry.name(), outcome.name());
-    if !outcome.hooked() {
+    let (entry, valid) = hook(&model::FIM_VALID, fim_valid);
+    let _ = write!(report, " fim_valid={}/{}", entry.name(), valid.name());
+    // Native installation wins, including ordinary Skyline hook chains.
+    let observe = valid == Outcome::Unchanged && translated_profile();
+    if !valid.hooked() && !observe {
         return "not_installed";
     }
-    let (entry, outcome) = hook(&model::FIM_EXIT, fim_exit);
-    let _ = write!(report, " fim_exit={}/{}", entry.name(), outcome.name());
-    if !outcome.hooked() {
-        // The exit hook never ran, so the marker hook only sets a flag.
-        return "not_installed";
+    let (entry, exit) = hook(&model::FIM_EXIT, fim_exit);
+    let _ = write!(report, " fim_exit={}/{}", entry.name(), exit.name());
+    if valid.hooked() && exit.hooked() {
+        install_hud(report);
+        ACTIVE.store(true, Ordering::Release);
+        let _ = write!(report, " confirmation=branch-verified");
+        return "installed";
     }
-    install_hud(report);
-    ACTIVE.store(true, Ordering::Release);
-    "installed"
+    if observe && exit == Outcome::Unchanged {
+        FIM_OBSERVATION.store(WAITING, Ordering::Release);
+        let _ = write!(report, " confirmation=none missing=fim_valid,fim_exit");
+        return "awaiting_callbacks";
+    }
+    "not_installed"
+}
+
+/// Read-only opt-in in the translator's own SD tree. Never create the marker.
+unsafe fn translated_profile() -> bool {
+    let mut handle = nn::fs::FileHandle { handle: 0 };
+    if nn::fs::OpenFile(&mut handle, c"sd:/ultimate/ssbu-cpu-pilot/observe-translated".as_ptr().cast(), OPEN_READ) != 0 {
+        return false;
+    }
+    nn::fs::CloseFile(handle);
+    true
 }
 
 unsafe fn site_usable(site: &Site) -> bool {

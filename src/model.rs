@@ -720,7 +720,7 @@ mod tests {
 
     #[test]
     fn version_is_the_patch() {
-        assert_eq!(VERSION, "0.2.5");
+        assert_eq!(VERSION, "0.2.6");
     }
 
     #[test]

@@ -7,7 +7,7 @@ macro_rules! shared_site {
         mod $module {
             use super::*;
             static GUESTS: Callbacks = Callbacks::new();
-            // 0 = before main; 1 = installed; 2 = refused. After main, never
+            // 0 = before main; 1 = installed; 2 = refused; 3 = observing. After main, never
             // re-guard our own patch when a later-loaded guest registers.
             static STATE: AtomicU8 = AtomicU8::new(0);
             static TARGET: AtomicU64 = AtomicU64::new(0);
@@ -20,7 +20,7 @@ macro_rules! shared_site {
             unsafe extern "C" fn register(callback: usize) -> bool {
                 let usable = match STATE.load(Ordering::Acquire) {
                     1 => true,
-                    2 => false,
+                    2 | 3 => false,
                     _ => version_is_supported() && site_address(&model::$site).is_some_and(|a| {
                         let entry = chain::entry(&model::$site.stock(), &chain::hook::words_at(a), a);
                         match entry {
@@ -36,7 +36,14 @@ macro_rules! shared_site {
             #[no_mangle]
             pub extern "C" fn $export() -> *const SiteShareV1 { &API }
 
+            pub(super) fn confirmed() -> bool {
+                STATE.load(Ordering::Acquire) == 1
+            }
+
             unsafe extern "C" fn dispatch(ctx: &mut InlineCtx) {
+                if STATE.load(Ordering::Acquire) == 3 {
+                    STATE.store(if stock_window(&model::$site) { 1 } else { 2 }, Ordering::Release);
+                }
                 $callback(ctx);
                 GUESTS.for_each(|address| {
                     let f: unsafe extern "C" fn(*mut InlineCtx) = core::mem::transmute(address);
@@ -69,7 +76,8 @@ macro_rules! shared_site {
                 match share::role(found, &API as *const _ as usize) {
                     Role::Guest(owner) => {
                         let api = &*(owner as *const SiteShareV1);
-                        let ok = enabled && share::compatible(api, model::$site.offset)
+                        let ok = enabled && FIM_OBSERVATION.load(Ordering::Acquire) == 0
+                            && share::compatible(api, model::$site.offset)
                             && (api.register)($callback as *const () as usize);
                         STATE.store(2, Ordering::Release);
                         let _ = write!(report, " {}=guest/{}", model::$site.name, if ok { "registered" } else { "refused" });
@@ -85,9 +93,10 @@ macro_rules! shared_site {
                             address, &model::$site.stock(), dispatch,
                             $stub as *const () as usize as u64, &TARGET,
                         );
-                        STATE.store(if outcome.hooked() { 1 } else { 2 }, Ordering::Release);
-                        let _ = write!(report, " {}={}/{} guests={}", model::$site.name, entry.name(), outcome.name(), GUESTS.len());
-                        outcome.hooked()
+                        let waiting = enabled && outcome == Outcome::Unchanged && FIM_OBSERVATION.load(Ordering::Acquire) != 0;
+                        STATE.store(if outcome.hooked() { 1 } else if waiting { 3 } else { 2 }, Ordering::Release);
+                        let _ = write!(report, " {}={}/{} guests={}", model::$site.name, entry.name(), if waiting { "awaiting_callback" } else { outcome.name() }, GUESTS.len());
+                        outcome.hooked() || waiting
                     }
                 }
             }
@@ -103,4 +112,9 @@ shared_site!(end, AI_PROCESS_END, ssbu_inline_site_3119d0_v1,
 pub(super) unsafe fn install(report: &mut Line<768>, enabled: bool) -> bool {
     // Both are evaluated even on failure: keep an owner's site for its guests.
     begin::install(report, enabled) & end::install(report, enabled)
+}
+
+/// Translated network control borrows AI state only after both callbacks fire.
+pub(super) fn confirmed() -> bool {
+    begin::confirmed() && end::confirmed()
 }

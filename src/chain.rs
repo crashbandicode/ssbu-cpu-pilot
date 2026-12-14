@@ -157,6 +157,28 @@ pub fn entry(stock: &[u32; WORDS], words: &[u32; WORDS], address: u64) -> Entry 
     }
 }
 
+/// A translated inline registration may keep the entire guest window intact.
+/// This permits waiting for a callback. It never proves one was installed.
+pub fn unchanged_stock(
+    stock: &[u32; WORDS],
+    before: &[u32; WORDS],
+    after: &[u32; WORDS],
+) -> bool {
+    before == stock && after == stock
+}
+
+/// The translated install uses the same guarded windows on registration and dispatch.
+pub mod observation {
+    pub const WAITING: u8 = 4;
+    pub const VALID_SEEN: u8 = 1;
+    pub const EXIT_SEEN: u8 = 2;
+    pub const CHANGED: u8 = 8;
+
+    pub fn pair_seen(state: u8) -> bool {
+        state == (WAITING | VALID_SEEN | EXIT_SEEN)
+    }
+}
+
 /// Reads a site this plugin calls or relies on in place: the first `kept`
 /// instructions must be the 13.0.5 ones; from there on, other plugins' hooks
 /// are accepted (calls and the code after them go through those hooks).
@@ -245,6 +267,8 @@ pub mod hook {
         Far,
         /// Left as it was.
         Skipped,
+        /// Registration left every stock word intact. Native reporting still says restored.
+        Unchanged,
         /// The hook did not check out; the words seen before were put back.
         Restored,
     }
@@ -255,7 +279,7 @@ pub mod hook {
                 Self::Near => "near",
                 Self::Far => "far",
                 Self::Skipped => "skipped",
-                Self::Restored => "restored",
+                Self::Restored | Self::Unchanged => "restored",
             }
         }
 
@@ -387,7 +411,12 @@ pub mod hook {
             Some(outcome) => (entry, outcome),
             None => {
                 restore(address, &before);
-                (entry, Outcome::Restored)
+                let outcome = if super::unchanged_stock(stock, &before, &after) {
+                    Outcome::Unchanged
+                } else {
+                    Outcome::Restored
+                };
+                (entry, outcome)
             }
         }
     }
@@ -461,6 +490,28 @@ pub mod hook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn observation_requires_two_exact_stock_windows() {
+        let stock = [NOP; WORDS];
+        let mut changed = stock;
+        changed[WORDS - 1] ^= 1;
+        assert!(unchanged_stock(&stock, &stock, &stock));
+        assert!(!unchanged_stock(&stock, &changed, &stock));
+        assert!(!unchanged_stock(&stock, &stock, &changed));
+        assert!(!unchanged_stock(&stock, &changed, &changed));
+    }
+
+    #[test]
+    fn only_an_opted_in_unchanged_pair_confirms_dispatch() {
+        use observation::*;
+        assert!(pair_seen(WAITING | VALID_SEEN | EXIT_SEEN));
+        assert!(!pair_seen(WAITING));
+        assert!(!pair_seen(VALID_SEEN | EXIT_SEEN)); // No opted-in registration.
+        assert!(!pair_seen(WAITING | EXIT_SEEN)); // Missing entry callback.
+        assert!(!pair_seen(WAITING | VALID_SEEN)); // Missing exit callback.
+        assert!(!pair_seen(WAITING | VALID_SEEN | EXIT_SEEN | CHANGED));
+    }
 
     /// A stand-in for 16 instructions of game code (no branches).
     const STOCK: [u32; WORDS] = {

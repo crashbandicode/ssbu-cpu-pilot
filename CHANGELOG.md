@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.6
+
+- CPU Pilot can confirm its two fighter hooks by observing them execute on translated runtimes that keep the original game instructions.
+
 ## v0.2.5
 
 - Fixed Local Wireless control when TrainingRooms loads first. Either load order works. The pilot logs `local_wireless=driven` once per match after its first mapped input write.

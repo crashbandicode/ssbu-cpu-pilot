@@ -133,3 +133,17 @@ License: MIT, see [LICENSE](LICENSE).
 > **Disclaimer:** this project was developed with the assistance of AI
 > (Claude, Codex and other coding agents) under the operator's direction and
 > review.
+
+## OpenSmash / translated runtimes
+
+For a translated profile that keeps the guest instructions intact, create an empty
+`sd:/ultimate/ssbu-cpu-pilot/observe-translated` in that profile only. CPU Pilot
+opens this marker read-only after native verification finds an unchanged fighter
+site. The release package contains no marker. Delete it to return to the default.
+
+Enter a local battle as the player. The install line lists the missing callbacks
+while CPU Pilot observes the fighter input mapping. Both callbacks must execute
+with their complete 13.0.5 instruction windows intact before the worker reports
+`confirmation=observed result=installed` and the pilot can take control. A changed
+window refuses confirmation. A verified native branch takes priority and reports
+`confirmation=branch-verified`. Disable the pilot normally to return control.
