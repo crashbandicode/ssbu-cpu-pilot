@@ -147,3 +147,4 @@ with their complete 13.0.5 instruction windows intact before the worker reports
 `confirmation=observed result=installed` and the pilot can take control. A changed
 window refuses confirmation. A verified native branch takes priority and reports
 `confirmation=branch-verified`. Disable the pilot normally to return control.
+When the log shows `confirmation=observed`, the fighter’s HUD omits the `CPU Lv<n>` tag even while the CPU is playing.
