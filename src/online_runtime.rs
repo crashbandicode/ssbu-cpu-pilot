@@ -53,7 +53,7 @@ unsafe fn pair(manager: usize, mask: u8) -> Result<Native, &'static str> {
 }
 
 pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
-    let none = |gate| Seen { native: None, in_battle: false, can_think: false, gate, scope };
+    let none = |gate, why| Seen { native: None, in_battle: false, can_think: false, gate, why, scope };
     let current = manager().filter(|&m| !call_bool(&IS_RESULT_MODE, m));
     let scene = current.map(|m| (scope, m));
     if *SCENE.0.get() != scene {
@@ -65,18 +65,18 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         }
     }
     let Some(manager) = current else {
-        return none("online_no_battle");
+        return none("online_no_battle", Reason::NoBattle);
     };
     match online::route(scope, slot) {
         // Training, local battles and the waiting practice.
         Route::LocalP1 => return super::observe(scope),
         Route::Online => {}
-        Route::Skip | Route::Off => return none("unsupported_scope"),
+        Route::Skip | Route::Off => return none("unsupported_scope", Reason::UnsupportedScope),
     }
     *MASK.0.get() |= 1 << slot;
     let n = match pair(manager, *MASK.0.get()) {
         Ok(n) => n,
-        Err(gate) => return none(gate),
+        Err(gate) => return none(gate, Reason::Binding),
     };
     let ready_go = call_bool(&IS_READY_GO, manager);
     if ready_go && (*LEASE.0.get()).is_none() {
@@ -106,6 +106,13 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         in_battle: true,
         can_think: ready_go && ready.is_ok(),
         gate: if !ready_go { "not_ready_go" } else { ready.err().unwrap_or("online_ready") },
+        why: if !ready_go {
+            Reason::NotReadyGo
+        } else if owned {
+            Reason::AiNotReady
+        } else {
+            Reason::Analysis
+        },
         scope,
     }
 }

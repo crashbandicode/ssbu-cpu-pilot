@@ -64,20 +64,28 @@ pub const WAITING_PRACTICE_MELEE: u8 = 0x0d;
 /// Smash on one console is melee `0x00` in the same mode (Eden p01).
 pub const LOCAL_WIRELESS_BATTLE: (u8, u32) = (0x01, 0x0201_0000);
 
-/// The audited online battle scope (a Quickplay or Elite battle) and the
-/// waiting practice of those modes. Local Wireless battles have their own scope;
-/// their waiting practice, other online modes and uninitialized modes stay off.
+/// A Battle Arena battle: melee `0x14` in the arena sequence's mode word
+/// (Eden, 2026-12-18, run `ssc-r166-arena-toggle-yg-01`: the arena room reads
+/// melee `0x00` in the same mode, the battle `0x14`). Until 0.2.7 no rule
+/// named it, so the pilot never armed in an arena match.
+pub const ARENA_BATTLE: (u8, u32) = (0x14, 0x0701_0200);
+
+/// The audited online battle scope (a Quickplay, Elite or Battle Arena battle)
+/// and the waiting practice of Quickplay and Elite. Local Wireless battles have
+/// their own scope; their waiting practice, the arena room, other online modes
+/// and uninitialized modes stay off.
 /// The mode's top bit is ignored: any `0x07xxxxxx` mode is online and never
 /// offline.
 pub const fn scope(initialized: bool, melee: u8, mode: u32) -> Scope {
     let mode = mode & 0x7fff_ffff;
     let battle = melee == ONLINE_BATTLE_MELEE[0] || melee == ONLINE_BATTLE_MELEE[1];
     let quickplay = mode == QUICKPLAY_MODE || mode == ELITE_MODE;
+    let arena = melee == ARENA_BATTLE.0 && mode == ARENA_BATTLE.1;
     if !initialized {
         Scope::Unsupported
     } else if melee == LOCAL_WIRELESS_BATTLE.0 && mode == LOCAL_WIRELESS_BATTLE.1 {
         Scope::LocalWireless
-    } else if battle && quickplay {
+    } else if (battle && quickplay) || arena {
         Scope::Online1v1
     } else if melee == WAITING_PRACTICE_MELEE && quickplay {
         Scope::WaitingPractice
@@ -196,6 +204,38 @@ mod tests {
         // Other Quickplay/online mode words are not.
         assert_eq!(scope(true, 0x10, 0x07010100), Scope::Unsupported);
         assert_eq!(scope(true, 0x10, 0x07020000), Scope::Unsupported);
+    }
+
+    #[test]
+    fn an_arena_battle_is_the_online_battle_scope() {
+        // Eden, 2026-12-18 (`ssc-r166-arena-toggle-yg-01`): the battle of a
+        // Battle Arena reads melee 0x14 in mode 0x07010200.
+        assert_eq!(scope(true, 0x14, 0x07010200), Scope::Online1v1);
+        assert_eq!(scope(true, 0x14, 0x87010200), Scope::Online1v1);
+        assert_eq!(scope(true, 0x14, 0x07010200), scope(true, 0x0e, 0x07010101));
+        // One table: an arena battle routes every slot as a Quickplay battle does.
+        for slot in 0..=u8::MAX {
+            assert_eq!(
+                route(scope(true, 0x14, 0x07010200), slot),
+                route(scope(true, 0x0e, 0x07010101), slot),
+                "slot {slot}"
+            );
+            assert_eq!(route(scope(true, 0x14, 0x07010200), slot), Route::Online);
+        }
+        // Not before the mode is initialized; not the arena room (melee 0x00
+        // there, or the last battle's melee under another mode word).
+        assert_eq!(scope(false, 0x14, 0x07010200), Scope::Unsupported);
+        assert_eq!(scope(true, 0x00, 0x07010200), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x01000000), Scope::Offline);
+        // The pair is exact: neither half admits another mode's battle.
+        assert_eq!(scope(true, 0x0e, 0x07010200), Scope::Unsupported);
+        assert_eq!(scope(true, 0x10, 0x07010200), Scope::Unsupported);
+        assert_eq!(scope(true, 0x0d, 0x07010200), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x07010101), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x07010400), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x07010201), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x07010300), Scope::Unsupported);
+        assert_eq!(scope(true, 0x14, 0x07020000), Scope::Unsupported);
     }
 
     #[test]

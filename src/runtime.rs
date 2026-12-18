@@ -19,6 +19,7 @@ use ssbu_cpu_pilot_core::hud;
 use ssbu_cpu_pilot_core::native::{self, Native, Stream};
 use ssbu_cpu_pilot_core::online::{self as scopes, Route, Scope};
 use ssbu_cpu_pilot_core::pad::{self, MappedInputs};
+use ssbu_cpu_pilot_core::reason::{self, Reason};
 use ssbu_cpu_pilot_core::session::{Action, Frame, Session};
 use ssbu_cpu_pilot_core::settings::{self, Settings, SharedSettings};
 use ssbu_cpu_pilot_core::level;
@@ -95,6 +96,15 @@ static ARMED_LEVEL: AtomicU8 = AtomicU8::new(0);
 static LAST_INPUT: AtomicU64 = AtomicU64::new(0);
 /// Hooks installed and every called site usable.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Why the pilot is not driving (`Reason`), as of the last mapped frame, and
+/// that frame's tick. Only the mapping hook stores them; the state export reads.
+static REASON: AtomicU8 = AtomicU8::new(Reason::NoBattleFrames as u8);
+static REASON_TICK: AtomicU64 = AtomicU64::new(0);
+
+fn note(why: Reason) {
+    REASON.store(why as u8, Ordering::Relaxed);
+    REASON_TICK.store(tick(), Ordering::Relaxed);
+}
 
 // Published only for two byte-identical registrations in an opted-in profile.
 static FIM_OBSERVATION: AtomicU8 = AtomicU8::new(0);
@@ -197,35 +207,38 @@ struct Seen {
     in_battle: bool,
     can_think: bool,
     gate: &'static str,
+    /// What is in the way when `can_think` is false.
+    why: Reason,
     scope: Scope,
 }
 
 /// P1 as in Training (`Route::LocalP1`): FighterEntry 0 on controller slot 0.
 unsafe fn observe(scope: Scope) -> Seen {
-    let none = |gate| Seen {
+    let none = |gate, why| Seen {
         native: None,
         in_battle: false,
         can_think: false,
         gate,
+        why,
         scope,
     };
     let Some(manager) = manager() else {
-        return none("no_manager");
+        return none("no_manager", Reason::NoBattle);
     };
     if call_bool(&IS_RESULT_MODE, manager) {
-        return none("result_mode");
+        return none("result_mode", Reason::NoBattle);
     }
     let entry = fighter_entry(manager, 0);
     if entry == 0 || entry % 8 != 0 {
-        return none("no_p1_entry");
+        return none("no_p1_entry", Reason::Binding);
     }
     let (ctrl, info) = match native::controller(base(), entry) {
         Ok(found) => found,
-        Err(gate) => return none(gate),
+        Err(gate) => return none(gate, Reason::Binding),
     };
     let n = match native::resolve(base(), ctrl, info, 0) {
         Ok(n) => n,
-        Err(gate) => return none(gate),
+        Err(gate) => return none(gate, Reason::Binding),
     };
     let ready_go = call_bool(&IS_READY_GO, manager);
     let ready = native::ready(n);
@@ -234,6 +247,7 @@ unsafe fn observe(scope: Scope) -> Seen {
         in_battle: true,
         can_think: ready_go && ready.is_ok(),
         gate: if !ready_go { "not_ready_go" } else { ready.err().unwrap_or("ready") },
+        why: if ready_go { Reason::AiNotReady } else { Reason::NotReadyGo },
         scope,
     }
 }
@@ -301,10 +315,9 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
         }
         Action::Think => true,
     };
-    if !think {
-        return;
-    }
-    let (Some(n), Some(level)) = (p.armed, p.session.armed()) else {
+    let driving = if think { p.armed.zip(p.session.armed()) } else { None };
+    note(reason::frame(wanted.pilot, driving.is_some(), seen.why));
+    let Some((n, level)) = driving else {
         return;
     };
     let input = native::think(base(), n, &mut p.stream);
@@ -392,6 +405,7 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     if matches!(scope, Scope::LocalWireless | Scope::Online1v1)
         && FIM_OBSERVATION.load(Ordering::Acquire) != 0 && !online_hooks::confirmed()
     {
+        note(Reason::Unconfirmed);
         return;
     }
     if scope == Scope::LocalWireless {
@@ -401,6 +415,7 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
         let frame = FIM_PRODUCER_FRAME.load(Ordering::Relaxed);
         if !LW_SITE_OK.load(Ordering::Acquire) || frame == 0 || frame != ctx.registers[29].x() as usize {
             let _ = LW_CALLER_NOTICE.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+            note(Reason::Producer);
             return;
         }
     }
@@ -661,7 +676,10 @@ pub struct PilotStateV1 {
     pub settings: u32,
     /// 0 while P1 is the player, else the CPU level driving P1.
     pub armed_level: u8,
-    pub _reserved: [u8; 7],
+    /// Since 0.2.7, in what was a reserved byte: why the CPU is not driving
+    /// (`ssbu_cpu_pilot_core::reason::Reason`; 0 from an older pilot).
+    pub reason: u8,
+    pub _reserved: [u8; 6],
     /// The last input the CPU gave P1: the 8-byte `MappedInputs` image.
     pub last_input: u64,
 }
@@ -677,7 +695,12 @@ pub unsafe extern "C" fn ssbu_cpu_pilot_state_v1(out: *mut PilotStateV1) -> bool
         abi_version: 1,
         settings: SETTINGS.load().pack(),
         armed_level: ARMED_LEVEL.load(Ordering::Acquire),
-        _reserved: [0; 7],
+        reason: reason::reported(
+            Reason::from_u8(REASON.load(Ordering::Relaxed)).unwrap_or(Reason::Unreported),
+            tick().saturating_sub(REASON_TICK.load(Ordering::Relaxed)),
+            STALE_TICKS,
+        ) as u8,
+        _reserved: [0; 6],
         last_input: LAST_INPUT.load(Ordering::Acquire),
     });
     true

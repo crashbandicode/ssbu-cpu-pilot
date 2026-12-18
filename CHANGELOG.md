@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.7
+
+- The CPU can now drive your fighter in a two-player Battle Arena match. Earlier versions recognised only Quickplay and Elite Smash battles online, so the pilot stayed off in an arena.
+- `ssbu_cpu_pilot_state_v1` reports why the CPU is not driving in a `reason` byte (`ssbu-cpu-pilot-core` `reason::Reason`). The structure's size and other fields are unchanged; older pilots leave the byte 0.
+
 ## v0.2.6
 
 - CPU Pilot can confirm its two fighter hooks by observing them execute on translated runtimes that keep the original game instructions.
