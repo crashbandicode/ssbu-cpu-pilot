@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On a translated PC runtime, P1 can now be set to CPU before the first battle of a session, from automation (`ssbu_cpu_pilot_set_v1`) or the Online Deluxe row. Before, the setting was refused until a battle had confirmed the pilot's hooks. A player who went straight online therefore played the first online battle with P1 still the player. The CPU still drives only after the hooks are confirmed in battle.
+
 ## v0.2.7
 
 - The CPU can now drive your fighter in a two-player Battle Arena match. Earlier versions recognised only Quickplay and Elite Smash battles online, so the pilot stayed off in an arena.

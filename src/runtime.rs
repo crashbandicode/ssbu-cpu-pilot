@@ -684,11 +684,21 @@ pub struct PilotStateV1 {
     pub last_input: u64,
 }
 
+/// The settings may be read and changed: the pilot is active, or (translated
+/// host) it is waiting for the first battle's input callbacks to confirm it.
+/// Up to 0.2.7 a translated boot refused both until its first battle, so a
+/// P1 CPU chosen on the way online was dropped and the online battle ran
+/// with P1 as the player. Only the stored settings open early: nothing reads
+/// them for a battle before `ACTIVE`, and arming still waits for it.
+fn settings_open() -> bool {
+    ACTIVE.load(Ordering::Acquire) || observation::pending(FIM_OBSERVATION.load(Ordering::Acquire))
+}
+
 /// # Safety
 /// `out` must be null or point to a writable `PilotStateV1`.
 #[no_mangle]
 pub unsafe extern "C" fn ssbu_cpu_pilot_state_v1(out: *mut PilotStateV1) -> bool {
-    if out.is_null() || !ACTIVE.load(Ordering::Acquire) {
+    if out.is_null() || !settings_open() {
         return false;
     }
     out.write(PilotStateV1 {
@@ -709,7 +719,7 @@ pub unsafe extern "C" fn ssbu_cpu_pilot_state_v1(out: *mut PilotStateV1) -> bool
 /// Replaces the settings (`Settings::pack` bits); for automation.
 #[no_mangle]
 pub extern "C" fn ssbu_cpu_pilot_set_v1(bits: u32) -> bool {
-    if !ACTIVE.load(Ordering::Acquire) {
+    if !settings_open() {
         return false;
     }
     SETTINGS.store(Settings::unpack(bits));
@@ -778,7 +788,7 @@ mod menu {
         }
 
         fn request(&self, option: usize, choice: usize) -> RequestStatus {
-            if !ACTIVE.load(Ordering::Acquire) {
+            if !settings_open() {
                 return RequestStatus::Rejected;
             }
             match option {

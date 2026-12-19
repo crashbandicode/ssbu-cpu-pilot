@@ -177,6 +177,14 @@ pub mod observation {
     pub fn pair_seen(state: u8) -> bool {
         state == (WAITING | VALID_SEEN | EXIT_SEEN)
     }
+
+    /// Opted in and still waiting for the first battle's input callbacks:
+    /// nothing has gone wrong yet, but the pilot is not active either. Once
+    /// both callbacks are seen, the worker decides (installed or not), so the
+    /// pending state ends there; a changed window ends it at once.
+    pub fn pending(state: u8) -> bool {
+        state & WAITING != 0 && state & CHANGED == 0 && !pair_seen(state)
+    }
 }
 
 /// Reads a site this plugin calls or relies on in place: the first `kept`
@@ -511,6 +519,19 @@ mod tests {
         assert!(!pair_seen(WAITING | EXIT_SEEN)); // Missing entry callback.
         assert!(!pair_seen(WAITING | VALID_SEEN)); // Missing exit callback.
         assert!(!pair_seen(WAITING | VALID_SEEN | EXIT_SEEN | CHANGED));
+    }
+
+    #[test]
+    fn pending_lasts_only_until_both_callbacks_or_a_changed_window() {
+        use observation::*;
+        assert!(pending(WAITING)); // Boot to the first battle.
+        assert!(pending(WAITING | VALID_SEEN));
+        assert!(pending(WAITING | EXIT_SEEN));
+        assert!(!pending(WAITING | VALID_SEEN | EXIT_SEEN)); // The worker decides now.
+        assert!(!pending(WAITING | CHANGED));
+        assert!(!pending(WAITING | VALID_SEEN | CHANGED));
+        assert!(!pending(0)); // Native install, not installed, or no worker.
+        assert!(!pending(VALID_SEEN | EXIT_SEEN));
     }
 
     /// A stand-in for 16 instructions of game code (no branches).
