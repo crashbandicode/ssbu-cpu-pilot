@@ -575,3 +575,9 @@ Release run `pilot-lw-stock-01` used guest-only, host-only and both-seat pilots
 in stock rooms. Both peers reported `desync_seen=0` and the same peer end frame
 in each match (3086, 1011, 3482). Both result cards agreed and the guest left
 after each match. [Match results and gameplay clip](ONLINE.md#local-wireless-on-1305).
+
+## 0.2.7 and 0.2.8 · 2026-12-18 and 2026-12-19
+
+0.2.7 (`c57de35`, NRO sha256 `622c185d…4349`) ran on the Switch seat of the Smash Switch Connect hardware rows. In run R287 (2026-12-19) it drove the Switch player's Bowser at CPU level 9 in an OpenSmash Online private-lobby Quickplay match to Results, with no combat pad input from the Switch. The PC seat was stock OpenSmash 0.6.3 played by host input.
+
+0.2.8's change (`e6d0b36`) applies only to translated PC hosts. Run R317 (2026-12-19, PC client in bridge-offline mode against an Eden seat on the mock OpenSmash service, book FOURTH) issued `pilot cpu 3` at Main before any battle. It returned `result=ok mode=cpu level=3`; 0.2.7 returns `pilot_not_ready` there. The PC seat then went straight into a two-player arena battle. Without re-issuing the command it read `mode=cpu level=3 armed_level=3 reason=driving` at 14:55:09Z and 14:55:25Z, with the last input changing, and the fighter moved on screen. The seat's own button presses had ended at 14:54:56Z, before both reads.

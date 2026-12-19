@@ -45,8 +45,10 @@ arena room reads melee `0x00` in the same mode and stays off. In that run 0.2.5
 and a 0.2.6 candidate both stayed unarmed for the whole match, because no rule
 named this pair and every other `0x07xxxxxx` mode is refused. The two-entry
 binding below is unchanged, so an arena battle with more than two fighters is
-not driven. No arena battle has run with 0.2.7 yet, and what a spectating
-console reads is not measured.
+not driven. On 2026-12-19 build `e6d0b36` (0.2.8 code) drove the PC seat's
+Mario in a two-player mock OpenSmash arena battle against an Eden seat
+(`armed_level=3 reason=driving`, no `pilot cpu` re-issued in battle). What a
+spectating console reads is not measured.
 
 The state export's `reason` byte (0.2.7) says why the CPU is not driving:
 the setting, no battle frames, an unsupported scope, no battle, the binding,
