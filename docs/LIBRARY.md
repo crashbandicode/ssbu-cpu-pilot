@@ -17,7 +17,8 @@ ssbu-cpu-pilot-core = { git = "https://git.syntaxbyexample.com/intpa/ssbu-cpu-pi
 Or a `path` to a local checkout. The crate has no dependencies and no
 Skyline dependency, so it links into a plugin built with any Skyline
 version. Pin a `rev` or a tag: `v0.2.1` carries core 0.1.1 and `v0.2.2` core
-0.1.2; core 0.1.3 (0.2.3) and 0.1.4 (0.2.4) have no tag yet (2026-11-13). The
+0.1.2; core 0.1.3 (0.2.3) and 0.1.4 (0.2.4) have no tag yet (2026-11-13);
+core 0.1.5 comes with 0.2.7 (2026-12-18). The
 Forgejo repository is private, so cargo needs credentials for the `git` form.
 
 ## Modules
@@ -32,7 +33,8 @@ Forgejo repository is private, so cargo needs credentials for the `git` form.
 | `session` | yes | `Session::step(Frame) -> Action` (`Arm`, `Rearm`, `Think`, `Release`, `None`) |
 | `hud` | yes | the "CPU Lv<n>" label in UTF-16 and ASCII |
 | `results` | yes | the per-results-screen policy for auto save replay and auto rematch: steps, frame deadlines, one-port press sequences, no retry after a late signal |
-| `online` | yes | exact online scope (a Quickplay or Elite battle: `QUICKPLAY_MODE` / `ELITE_MODE` with an `ONLINE_BATTLE_MELEE`, since 0.1.2; their waiting practice is `Scope::WaitingPractice` since 0.1.3; the local-wireless waiting practice stays disabled and a `LocalWireless` battle uses the online route after verifying the network producer with `caller_allowed`), `route` (since 0.1.3: what a slot's final input mapping does per scope; the waiting practice routes like Training), `same_scene` (since 0.1.3: an armed pilot keeps its objects only in the scope it armed in), single local controller-slot election, two-entry binding and bounded stage-initialization lease |
+| `reason` | yes | since 0.1.5: `Reason`, the byte `ssbu_cpu_pilot_state_v1` reports while the CPU is not driving (`name`, `from_u8`; values are appended, never renumbered), `frame` and `reported` |
+| `online` | yes | exact online scope (a Quickplay or Elite battle: `QUICKPLAY_MODE` / `ELITE_MODE` with an `ONLINE_BATTLE_MELEE`, since 0.1.2; a Battle Arena battle, `ARENA_BATTLE`, since 0.1.5; their waiting practice is `Scope::WaitingPractice` since 0.1.3; the local-wireless waiting practice stays disabled and a `LocalWireless` battle uses the online route after verifying the network producer with `caller_allowed`), `route` (since 0.1.3: what a slot's final input mapping does per scope; the waiting practice routes like Training), `same_scene` (since 0.1.3: an armed pilot keeps its objects only in the scope it armed in), single local controller-slot election, two-entry binding and bounded stage-initialization lease |
 | `native` | Switch only | `controller`, `resolve`, `ready`, `arm`, `think`, `release`, `rank_table`, `scope`, `single_human`, `stage_state`, `stage_begin` / `stage_end`, `stream_copy` (13.0.5 offsets) |
 
 ## The host's part
@@ -68,7 +70,8 @@ see [ONLINE.md](ONLINE.md). Do not use the raw helpers as a readiness bypass.
 ## With the standalone plugin installed
 
 `libssbu_cpu_pilot.nro` exports `ssbu_cpu_pilot_state_v1` (settings, the
-armed level, the last CPU input) and `ssbu_cpu_pilot_set_v1` (replace the
+armed level, since 0.2.7 the `reason` byte right after it, the last CPU
+input) and `ssbu_cpu_pilot_set_v1` (replace the
 settings). A host that finds them with `nn::ro::LookupSymbol` should use them
 instead of driving P1 itself, so P1 is never driven twice.
 

@@ -39,6 +39,24 @@ local-wireless waiting practice stays off. An armed pilot keeps its objects
 only in the scope it armed in (`online::same_scene`): when a match is found,
 the first battle frame releases the practice's session without touching its
 objects, and the battle admits and arms as above.
+Since 0.2.7 a Battle Arena battle is admitted as well: melee `0x14` in mode
+`0x07010200`, read from the Bridge's scene lines in Eden run
+`ssc-r166-arena-toggle-yg-01` (2026-12-18; battle frames 86339 to 95958). The
+arena room reads melee `0x00` in the same mode and stays off. In that run 0.2.5
+and a 0.2.6 candidate both stayed unarmed for the whole match, because no rule
+named this pair and every other `0x07xxxxxx` mode is refused. The two-entry
+binding below is unchanged, so an arena battle with more than two fighters is
+not driven. On 2026-12-19 build `e6d0b36` (0.2.8 code) drove the PC seat's
+Mario in a two-player mock OpenSmash arena battle against an Eden seat
+(`armed_level=3 reason=driving`, no `pilot cpu` re-issued in battle). What a
+spectating console reads is not measured.
+
+The state export's `reason` byte (0.2.7) says why the CPU is not driving:
+the setting, no battle frames, an unsupported scope, no battle, the binding,
+before GO, the analysis lease, the AI not ready, unconfirmed translated hooks
+or an unverified Local Wireless producer (`core/src/reason.rs`). The mapping
+hook stores it with relaxed atomic stores; nothing waits on it.
+
 Controller slots are resolved to entries, never assumed to equal entry IDs.
 Native controller back-links, scripts, operation flags and slot mirrors are
 validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.

@@ -17,7 +17,7 @@ is Online Deluxe's, here the test card's build `39dc8b8c` (0.10.9, not
 released). The bar at the top and the small pad at the bottom are two of the
 card's other plugins, TrainingRooms and the gamepad overlay.*
 
-**Status:** 0.2.5 adds CPU control in Local Wireless battles. **Hardware tested:** Version 0.2.4 ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+**Status:** 0.2.8 lets a PC (OpenSmash) player set P1 to CPU before the first battle, and admits Battle Arena battles. **Hardware tested:** Version 0.2.7 drove the Switch player's fighter in an OpenSmash Online Quickplay match to Results on December 19, 2026; 0.2.8 changes only the PC path. Version 0.2.4 ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
 
 The Local Wireless implementation passed five two-player Eden matches. Version 0.2.4 passed its Eden check on November 12. The operator also reported 0.2.2 driving P1 in an Elite Smash match on November 2. [Results](docs/EDEN-RESULTS.md).
 
@@ -71,7 +71,7 @@ CPU Pilot v0.2.5 supports both host and guest fighters in Local Wireless matches
 
 ### Copy to the SD card
 
-1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.5/libssbu_cpu_pilot.nro).
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.8/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.
