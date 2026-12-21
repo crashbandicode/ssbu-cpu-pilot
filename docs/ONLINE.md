@@ -21,7 +21,10 @@ Quickplay admission requires initialized game mode and a Quickplay battle: mode
 `0x07010101` (Quickplay) or `0x07010400` (Elite Smash, which the game promotes
 the Quickplay mode to), with the battle melee `0x0e` (Eden's Quickplay) or
 `0x10` (Elite on a Switch, 2026-11-02); the mode's top bit is ignored. Then
-exactly two loaded human controllers and exactly one observed FIM slot.
+two to four loaded human controllers (0.2.9; exactly two before) and exactly one observed FIM slot.
+More than one observed FIM slot is the game's local pad mode (the Windows client's rollback):
+the pilot refuses with reason `local_pads`, because rollback exchanges the controllers' pads before the
+final input mapping the pilot writes.
 0.2.1 admitted only `0x0e`/`0x07010101`, so in Elite on a Switch it never
 armed. Since 0.2.2 the waiting practice (melee `0x0d`, any mode) and a
 local-wireless battle (melee `0x01`, mode `0x02010000`; local Smash on one

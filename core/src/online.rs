@@ -113,8 +113,13 @@ pub fn local_slot(mask: u8) -> Option<u8> {
     (mask.count_ones() == 1).then(|| mask.trailing_zeros() as u8)
 }
 
-/// Exactly two entries, exactly one matching the owned slot. The caller
-/// separately validates that both entries are human, loaded native objects.
+/// Fighters an online battle may have: Quickplay and Battle Arenas seat 2 to
+/// 4 players. Until 0.2.9 only 2 were admitted, so a 3- or 4-player match
+/// (R534, a public Quickplay on the Windows client) never armed.
+pub const ONLINE_PLAYERS: core::ops::RangeInclusive<usize> = 2..=4;
+
+/// Two to four entries, exactly one matching the owned slot. The caller
+/// separately validates that every entry is a human, loaded native object.
 pub fn local_entry(mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
     let slot = local_slot(mask)?;
     let mut count = 0;
@@ -133,7 +138,17 @@ pub fn local_entry(mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
             }
         }
     }
-    if count == 2 { found } else { None }
+    if ONLINE_PLAYERS.contains(&count) { found } else { None }
+}
+
+/// More than one controller slot was mapped in an online battle: the game runs
+/// its pads in local mode, as the Windows client's rollback does (its log at
+/// GO: "the pad frame controller in its local mode"). There rollback exchanges
+/// the pads it read from the controllers, before the final input mapping the
+/// pilot writes, so a driven pad would play on this game only and split the
+/// two games. The pilot stays off and says why.
+pub fn several_local(mask: u8) -> bool {
+    mask.count_ones() > 1
 }
 
 /// A manager lease is scene-wide, not pilot-wide: after successful analysis,
@@ -420,13 +435,54 @@ mod tests {
         assert_eq!(local_entry(1 << 2, &slots), Some(6));
         assert_eq!(local_entry(1, &slots), None);
         assert_eq!(local_entry((1 << 2) | (1 << 5), &slots), None);
+        // A third entry (0.2.9: 2-4 players) still finds the local one.
         slots[0] = Some(0);
-        assert_eq!(local_entry(1 << 5, &slots), None);
+        assert_eq!(local_entry(1 << 5, &slots), Some(1));
         slots[0] = None;
         slots[6] = Some(5);
         assert_eq!(local_entry(1 << 5, &slots), None);
         slots[6] = None;
         assert_eq!(local_entry(1 << 5, &slots), None);
+    }
+
+    #[test]
+    fn three_and_four_player_battles_find_the_local_entry() {
+        // R534 session 3: a public Quickplay with 2 other players' games.
+        let mut slots = [None; 8];
+        slots[0] = Some(0);
+        slots[1] = Some(1);
+        slots[2] = Some(2);
+        assert_eq!(local_entry(1 << 1, &slots), Some(1));
+        slots[3] = Some(3);
+        assert_eq!(local_entry(1 << 3, &slots), Some(3));
+        assert_eq!(local_entry(1 << 0, &slots), Some(0));
+        // Five or more is no online battle; one is no pair.
+        slots[4] = Some(4);
+        assert_eq!(local_entry(1 << 0, &slots), None);
+        let mut one = [None; 8];
+        one[0] = Some(0);
+        assert_eq!(local_entry(1, &one), None);
+        // Still exactly one local slot, and it must be one of the entries.
+        let mut four = [None; 8];
+        for (i, s) in four.iter_mut().take(4).enumerate() {
+            *s = Some(i as u8);
+        }
+        assert_eq!(local_entry((1 << 1) | (1 << 2), &four), None);
+        assert_eq!(local_entry(1 << 6, &four), None);
+        // Two entries on one slot stay refused.
+        four[3] = Some(1);
+        assert_eq!(local_entry(1 << 1, &four), None);
+    }
+
+    #[test]
+    fn several_mapped_slots_are_local_mode() {
+        assert!(!several_local(0));
+        for slot in 0..8 {
+            assert!(!several_local(1 << slot));
+        }
+        assert!(several_local(0b11));
+        assert!(several_local(0b1010));
+        assert!(several_local(0xff));
     }
 
     #[test]

@@ -31,10 +31,14 @@ pub enum Reason {
     Unconfirmed = 10,
     /// Local Wireless: the mapping did not come from the verified producer.
     Producer = 11,
+    /// Online (0.2.9): more than one controller slot is mapped here, so the
+    /// game plays its pads in local mode (the Windows client's rollback). The
+    /// pads that game exchanges are read before the pilot could write one.
+    LocalPads = 12,
 }
 
 impl Reason {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Unreported,
         Self::Driving,
         Self::Player,
@@ -47,6 +51,7 @@ impl Reason {
         Self::AiNotReady,
         Self::Unconfirmed,
         Self::Producer,
+        Self::LocalPads,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -63,6 +68,7 @@ impl Reason {
             Self::AiNotReady => "ai_not_ready",
             Self::Unconfirmed => "unconfirmed",
             Self::Producer => "producer",
+            Self::LocalPads => "local_pads",
         }
     }
 
@@ -106,6 +112,7 @@ mod tests {
         assert_eq!(Reason::from_u8(Reason::ALL.len() as u8), None);
         assert_eq!(Reason::UnsupportedScope as u8, 4);
         assert_eq!(Reason::Producer as u8, 11);
+        assert_eq!(Reason::LocalPads as u8, 12);
         let mut names: Vec<_> = Reason::ALL.iter().map(|r| r.name()).collect();
         names.sort_unstable();
         names.dedup();

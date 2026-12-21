@@ -20,7 +20,7 @@ static LEASE: Owned<Option<Lease>> = Owned(UnsafeCell::new(None));
 // x29 identifies the enclosing native frame, so a nested call cannot end it.
 static CALL: Owned<Option<(u64, native::StageCall)>> = Owned(UnsafeCell::new(None));
 
-/// Find the two human entries by their controller slots, not by entry index.
+/// Find the battle's 2-4 human entries by their controller slots, not by entry index.
 unsafe fn pair(manager: usize, mask: u8) -> Result<Native, &'static str> {
     let mut slots = [None; 8];
     let mut natives = [None; 8];
@@ -74,6 +74,9 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         Route::Skip | Route::Off => return none("unsupported_scope", Reason::UnsupportedScope),
     }
     *MASK.0.get() |= 1 << slot;
+    if online::several_local(*MASK.0.get()) {
+        return none("online_local_pads", Reason::LocalPads);
+    }
     let n = match pair(manager, *MASK.0.get()) {
         Ok(n) => n,
         Err(gate) => return none(gate, Reason::Binding),

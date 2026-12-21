@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.9 (local candidate)
+
+- Online, the CPU now drives your fighter in 3- and 4-player Quickplay and Battle Arena matches played on the game's own netcode. Earlier versions armed only in two-player battles, so in a bigger match P1 stood still and the game could disconnect it for inactivity.
+- When the game plays its pads in local mode online (the Windows client's rollback netcode), the pilot stays off and reports the new reason `local_pads` (12) in `ssbu_cpu_pilot_state_v1`. Rollback exchanges the pads read from the controllers before the input the pilot writes, so a driven pad would play on one game only. Before, this showed as `binding`.
+
 ## v0.2.8
 
 - On a translated PC runtime, P1 can now be set to CPU before the first battle of a session, from automation (`ssbu_cpu_pilot_set_v1`) or the Online Deluxe row. Before, the setting was refused until a battle had confirmed the pilot's hooks. A player who went straight online therefore played the first online battle with P1 still the player. The CPU still drives only after the hooks are confirmed in battle.
