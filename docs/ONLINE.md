@@ -21,10 +21,16 @@ Quickplay admission requires initialized game mode and a Quickplay battle: mode
 `0x07010101` (Quickplay) or `0x07010400` (Elite Smash, which the game promotes
 the Quickplay mode to), with the battle melee `0x0e` (Eden's Quickplay) or
 `0x10` (Elite on a Switch, 2026-11-02); the mode's top bit is ignored. Then
-two to four loaded human controllers (0.2.9; exactly two before) and exactly one observed FIM slot.
-More than one observed FIM slot is the game's local pad mode (the Windows client's rollback):
-the pilot refuses with reason `local_pads`, because rollback exchanges the controllers' pads before the
-final input mapping the pilot writes.
+the pilot requires two to four loaded human controllers on distinct slots
+and exactly one observed final input mapping (FIM) slot. All entries must
+share the same AI service and random stream. Before 0.2.9, the limit was two.
+
+In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
+(12) when CPU control is requested and it has seen more than one distinct
+mapped slot in the current battle. It cannot identify a unique local pad.
+This may happen with rollback on Windows. The mask alone does not establish
+whether rollback is active. The pilot writes after that client's pad exchange,
+so driving rollback matches is unsupported.
 0.2.1 admitted only `0x0e`/`0x07010101`, so in Elite on a Switch it never
 armed. Since 0.2.2 the waiting practice (melee `0x0d`, any mode) and a
 local-wireless battle (melee `0x01`, mode `0x02010000`; local Smash on one
@@ -46,17 +52,17 @@ Since 0.2.7 a Battle Arena battle is admitted as well: melee `0x14` in mode
 `ssc-r166-arena-toggle-yg-01` (2026-12-18; battle frames 86339 to 95958). The
 arena room reads melee `0x00` in the same mode and stays off. In that run 0.2.5
 and a 0.2.6 candidate both stayed unarmed for the whole match, because no rule
-named this pair and every other `0x07xxxxxx` mode is refused. The two-entry
-binding below is unchanged, so an arena battle with more than two fighters is
-not driven. On 2026-12-19 build `e6d0b36` (0.2.8 code) drove the PC seat's
+named this pair and every other `0x07xxxxxx` mode is refused. Since 0.2.9
+an arena battle uses the same two-to-four entry check as Quickplay.
+On 2026-12-19 build `e6d0b36` (0.2.8 code) drove the PC seat's
 Mario in a two-player mock OpenSmash arena battle against an Eden seat
 (`armed_level=3 reason=driving`, no `pilot cpu` re-issued in battle). What a
 spectating console reads is not measured.
 
 The state export's `reason` byte (0.2.7) says why the CPU is not driving:
 the setting, no battle frames, an unsupported scope, no battle, the binding,
-before GO, the analysis lease, the AI not ready, unconfirmed translated hooks
-or an unverified Local Wireless producer (`core/src/reason.rs`). The mapping
+before GO, the analysis lease, the AI not ready, unconfirmed translated hooks,
+multiple mapped slots or an unverified Local Wireless producer (`core/src/reason.rs`). The mapping
 hook stores it with relaxed atomic stores; nothing waits on it.
 
 Controller slots are resolved to entries, never assumed to equal entry IDs.
@@ -65,8 +71,8 @@ validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
 
 ## Local Wireless on 13.0.5
 
-A Local Wireless battle uses melee `0x01` and mode `0x02010000`. It uses the same
-two-player controller binding, native AI analysis and state restoration as Quickplay.
+A Local Wireless battle uses melee `0x01` and mode `0x02010000`. It retains
+the two-player limit and shares Quickplay's native AI analysis and state restoration.
 The pilot accepts a mapping call only from the network producer, identified by
 the main-relative return address `0x1755254` on the verified game version.
 The bulk caller returns to `0x17546f8` and passes through. The waiting room

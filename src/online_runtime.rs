@@ -20,8 +20,8 @@ static LEASE: Owned<Option<Lease>> = Owned(UnsafeCell::new(None));
 // x29 identifies the enclosing native frame, so a nested call cannot end it.
 static CALL: Owned<Option<(u64, native::StageCall)>> = Owned(UnsafeCell::new(None));
 
-/// Find the battle's 2-4 human entries by their controller slots, not by entry index.
-unsafe fn pair(manager: usize, mask: u8) -> Result<Native, &'static str> {
+/// Resolve the local human entry for this scope by its controller slot.
+unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, &'static str> {
     let mut slots = [None; 8];
     let mut natives = [None; 8];
     for index in 0..8 {
@@ -44,7 +44,7 @@ unsafe fn pair(manager: usize, mask: u8) -> Result<Native, &'static str> {
         slots[index] = Some(n.slot);
         natives[index] = Some(n);
     }
-    let index = online::local_entry(mask, &slots).ok_or("online_pair_or_slot")?;
+    let index = online::battle_entry(scope, mask, &slots).ok_or("online_pair_or_slot")?;
     let n = natives[index].ok_or("online_local_entry")?;
     if natives.iter().flatten().any(|peer| peer.service != n.service || peer.random != n.random) {
         return Err("online_pair_service");
@@ -74,10 +74,10 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         Route::Skip | Route::Off => return none("unsupported_scope", Reason::UnsupportedScope),
     }
     *MASK.0.get() |= 1 << slot;
-    if online::several_local(*MASK.0.get()) {
+    if scope == Scope::Online1v1 && online::several_local(*MASK.0.get()) {
         return none("online_local_pads", Reason::LocalPads);
     }
-    let n = match pair(manager, *MASK.0.get()) {
+    let n = match pair(scope, manager, *MASK.0.get()) {
         Ok(n) => n,
         Err(gate) => return none(gate, Reason::Binding),
     };
@@ -150,7 +150,7 @@ pub(super) unsafe extern "C" fn begin(ctx: &mut InlineCtx) {
     // Pending initialization, unlike Ready isolation, needs a live local pair.
     if lease.progress != Stage::Ready {
         if online::local_slot(*MASK.0.get()) != Some(lease.slot)
-            || pair(lease.manager, 1 << lease.slot).is_err()
+            || pair(lease.scope, lease.manager, 1 << lease.slot).is_err()
         {
             lease.progress = Stage::Stopped;
             return;

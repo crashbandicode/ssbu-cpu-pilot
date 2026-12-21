@@ -3,7 +3,7 @@
 //! the exports and the install line.
 //!
 //! Offline and in Quickplay's waiting practice: P1 in battles with a native
-//! CPU. Online: the sole locally mapped human slot in the audited 1v1 scope.
+//! CPU. Online battles require one locally mapped human slot.
 //! Analysis uses an isolated AI RNG lease; decisions replace mapped input
 //! before the normal pack/send path.
 use crate::chain::{self, hook::Outcome, Entry};

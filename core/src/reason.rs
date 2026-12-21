@@ -18,8 +18,7 @@ pub enum Reason {
     UnsupportedScope = 4,
     /// No fighter manager, or the results are showing.
     NoBattle = 5,
-    /// The local fighter's native objects did not qualify: not a two-player
-    /// battle with one local slot online, or a failed controller/AI check.
+    /// The fighter count, slot assignment or native controller/AI check failed.
     Binding = 6,
     /// The battle has not reached "GO!".
     NotReadyGo = 7,
@@ -31,9 +30,8 @@ pub enum Reason {
     Unconfirmed = 10,
     /// Local Wireless: the mapping did not come from the verified producer.
     Producer = 11,
-    /// Online (0.2.9): more than one controller slot is mapped here, so the
-    /// game plays its pads in local mode (the Windows client's rollback). The
-    /// pads that game exchanges are read before the pilot could write one.
+    /// Multiple distinct mappings observed in this online battle (0.2.9).
+    /// The pilot cannot identify a unique local controller.
     LocalPads = 12,
 }
 

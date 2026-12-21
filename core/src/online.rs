@@ -113,40 +113,40 @@ pub fn local_slot(mask: u8) -> Option<u8> {
     (mask.count_ones() == 1).then(|| mask.trailing_zeros() as u8)
 }
 
-/// Fighters an online battle may have: Quickplay and Battle Arenas seat 2 to
-/// 4 players. Until 0.2.9 only 2 were admitted, so a 3- or 4-player match
-/// (R534, a public Quickplay on the Windows client) never armed.
-pub const ONLINE_PLAYERS: core::ops::RangeInclusive<usize> = 2..=4;
-
-/// Two to four entries, exactly one matching the owned slot. The caller
-/// separately validates that every entry is a human, loaded native object.
+/// Keep the two-player contract for callers that do not specify a battle scope.
 pub fn local_entry(mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
-    let slot = local_slot(mask)?;
-    let mut count = 0;
-    let mut found = None;
-    for (index, value) in slots.iter().enumerate() {
-        if let Some(value) = value {
-            if *value >= 8 {
-                return None;
-            }
-            count += 1;
-            if *value == slot {
-                if found.is_some() {
-                    return None;
-                }
-                found = Some(index);
-            }
-        }
-    }
-    if ONLINE_PLAYERS.contains(&count) { found } else { None }
+    select_entry(mask, slots, 2..=2)
 }
 
-/// More than one controller slot was mapped in an online battle: the game runs
-/// its pads in local mode, as the Windows client's rollback does (its log at
-/// GO: "the pad frame controller in its local mode"). There rollback exchanges
-/// the pads it read from the controllers, before the final input mapping the
-/// pilot writes, so a driven pad would play on this game only and split the
-/// two games. The pilot stays off and says why.
+/// The runtime validates a loaded human controller for every occupied entry.
+/// Quickplay, Elite and Battle Arenas share the historical Online1v1 scope.
+pub fn battle_entry(scope: Scope, mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
+    match scope {
+        Scope::Online1v1 => select_entry(mask, slots, 2..=4),
+        Scope::LocalWireless => local_entry(mask, slots),
+        _ => None,
+    }
+}
+
+fn select_entry(mask: u8, slots: &[Option<u8>; 8], players: core::ops::RangeInclusive<usize>) -> Option<usize> {
+    let local = local_slot(mask)?;
+    let mut occupied = 0u8;
+    let mut found = None;
+    for (index, &entry) in slots.iter().enumerate() {
+        let Some(slot) = entry else { continue };
+        if slot >= 8 || occupied & (1 << slot) != 0 {
+            return None;
+        }
+        occupied |= 1 << slot;
+        if slot == local {
+            found = Some(index);
+        }
+    }
+    if players.contains(&(occupied.count_ones() as usize)) { found } else { None }
+}
+
+/// More than one mapped slot makes ownership ambiguous. This observation
+/// alone cannot identify the network transport.
 pub fn several_local(mask: u8) -> bool {
     mask.count_ones() > 1
 }
@@ -435,9 +435,9 @@ mod tests {
         assert_eq!(local_entry(1 << 2, &slots), Some(6));
         assert_eq!(local_entry(1, &slots), None);
         assert_eq!(local_entry((1 << 2) | (1 << 5), &slots), None);
-        // A third entry (0.2.9: 2-4 players) still finds the local one.
+        // The original two-player selector stays strict.
         slots[0] = Some(0);
-        assert_eq!(local_entry(1 << 5, &slots), Some(1));
+        assert_eq!(local_entry(1 << 5, &slots), None);
         slots[0] = None;
         slots[6] = Some(5);
         assert_eq!(local_entry(1 << 5, &slots), None);
@@ -452,30 +452,54 @@ mod tests {
         slots[0] = Some(0);
         slots[1] = Some(1);
         slots[2] = Some(2);
-        assert_eq!(local_entry(1 << 1, &slots), Some(1));
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 1, &slots), Some(1));
         slots[3] = Some(3);
-        assert_eq!(local_entry(1 << 3, &slots), Some(3));
-        assert_eq!(local_entry(1 << 0, &slots), Some(0));
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 3, &slots), Some(3));
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 0, &slots), Some(0));
         // Five or more is no online battle; one is no pair.
         slots[4] = Some(4);
-        assert_eq!(local_entry(1 << 0, &slots), None);
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 0, &slots), None);
         let mut one = [None; 8];
         one[0] = Some(0);
-        assert_eq!(local_entry(1, &one), None);
+        assert_eq!(battle_entry(Scope::Online1v1, 1, &one), None);
         // Still exactly one local slot, and it must be one of the entries.
         let mut four = [None; 8];
         for (i, s) in four.iter_mut().take(4).enumerate() {
             *s = Some(i as u8);
         }
-        assert_eq!(local_entry((1 << 1) | (1 << 2), &four), None);
-        assert_eq!(local_entry(1 << 6, &four), None);
+        assert_eq!(battle_entry(Scope::Online1v1, (1 << 1) | (1 << 2), &four), None);
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 6, &four), None);
         // Two entries on one slot stay refused.
         four[3] = Some(1);
-        assert_eq!(local_entry(1 << 1, &four), None);
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 1, &four), None);
     }
 
     #[test]
-    fn several_mapped_slots_are_local_mode() {
+    fn local_wireless_keeps_the_two_entry_limit() {
+        // The producer guard qualifies a call site, not the number of entries.
+        let mut slots = [None; 8];
+        slots[0] = Some(3);
+        slots[2] = Some(0);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), Some(2));
+        slots[4] = Some(5);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+        slots[6] = Some(7);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+    }
+
+    #[test]
+    fn duplicate_remote_slots_are_not_distinct_fighters() {
+        let mut slots = [None; 8];
+        slots[1] = Some(5);
+        slots[4] = Some(0);
+        slots[7] = Some(5);
+        assert_eq!(battle_entry(Scope::Online1v1, 1, &slots), None);
+        slots[7] = Some(7);
+        assert_eq!(battle_entry(Scope::Online1v1, 1, &slots), Some(4));
+    }
+
+    #[test]
+    fn several_mapped_slots_are_ambiguous() {
         assert!(!several_local(0));
         for slot in 0..8 {
             assert!(!several_local(1 << slot));
