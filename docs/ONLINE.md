@@ -21,9 +21,26 @@ Quickplay admission requires initialized game mode and a Quickplay battle: mode
 `0x07010101` (Quickplay) or `0x07010400` (Elite Smash, which the game promotes
 the Quickplay mode to), with the battle melee `0x0e` (Eden's Quickplay) or
 `0x10` (Elite on a Switch, 2026-11-02); the mode's top bit is ignored. Then
-the pilot requires two to four loaded human controllers on distinct slots
-and exactly one observed final input mapping (FIM) slot. All entries must
-share the same AI service and random stream. Before 0.2.9, the limit was two.
+the pilot requires one to four entries on distinct slots, exactly one observed
+final input mapping (FIM) slot, and no native AI on any entry
+(`online::online_bind`, since 0.2.10). Only the local entry must be a loaded
+human controller with a single AI. A peer that left (no entry, or no readable
+controller) or was eliminated does not end the binding. Before 0.2.10 every
+entry had to pass the local checks, so any change to a peer stopped the pilot
+for the rest of the match. In R537 (2026-12-21, seat2 Bridge stream frames
+162436–162566) a peer the game handed to a CPU stopped it about nine seconds
+after GO. Before 0.2.9 the limit was two entries.
+
+A native AI on any entry (an operation CPU flag in the controller, the
+fighter information or the service's slot byte, or a secondary AI) reports
+`native_cpu` (13). The human selector at `0x6b7b9c` still takes the human
+branch for the local slot while its own slot byte is clear. However, the Ready
+lease's isolated manager call would hide or change the native AI's draws on
+this console only, and think warms analysis that the native AI reads. The
+manager hook therefore drops the lease when it sees a native AI. The pilot
+retakes the lease after READY-GO at most `LEASE_RETAKES` (4) times per scene,
+and only when no native AI remains and d0 is clear: phase 1 starts a bounded
+attempt, phase 2 resumes Ready.
 
 In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
 (12) when CPU control is requested and it has seen more than one distinct

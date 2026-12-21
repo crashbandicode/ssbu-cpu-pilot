@@ -33,10 +33,14 @@ pub enum Reason {
     /// Multiple distinct mappings observed in this online battle (0.2.9).
     /// The pilot cannot identify a unique local controller.
     LocalPads = 12,
+    /// Online (0.2.10): a native AI (a CPU the game handed a departed player's
+    /// fighter to, or a secondary AI) runs in this battle. Driving next to it
+    /// is not established as simulation-neutral, so the pilot stays off.
+    NativeCpu = 13,
 }
 
 impl Reason {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Unreported,
         Self::Driving,
         Self::Player,
@@ -50,6 +54,7 @@ impl Reason {
         Self::Unconfirmed,
         Self::Producer,
         Self::LocalPads,
+        Self::NativeCpu,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -67,6 +72,7 @@ impl Reason {
             Self::Unconfirmed => "unconfirmed",
             Self::Producer => "producer",
             Self::LocalPads => "local_pads",
+            Self::NativeCpu => "native_cpu",
         }
     }
 
@@ -111,6 +117,7 @@ mod tests {
         assert_eq!(Reason::UnsupportedScope as u8, 4);
         assert_eq!(Reason::Producer as u8, 11);
         assert_eq!(Reason::LocalPads as u8, 12);
+        assert_eq!(Reason::NativeCpu as u8, 13);
         let mut names: Vec<_> = Reason::ALL.iter().map(|r| r.name()).collect();
         names.sort_unstable();
         names.dedup();

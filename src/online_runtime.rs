@@ -20,8 +20,75 @@ static LEASE: Owned<Option<Lease>> = Owned(UnsafeCell::new(None));
 // x29 identifies the enclosing native frame, so a nested call cannot end it.
 static CALL: Owned<Option<(u64, native::StageCall)>> = Owned(UnsafeCell::new(None));
 
+/// Lease retakes used in the current scene (`online::LEASE_RETAKES`).
+static RETAKES: Owned<u8> = Owned(UnsafeCell::new(0));
+
 /// Resolve the local human entry for this scope by its controller slot.
-unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, &'static str> {
+/// Quickplay, Elite and Battle Arenas (since 0.2.10): only the local entry
+/// must qualify; peers count for slots and native AI (`online::online_bind`).
+unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, (&'static str, Reason)> {
+    if scope != Scope::Online1v1 {
+        return pair_strict(scope, manager, mask).map_err(|gate| (gate, Reason::Binding));
+    }
+    let service = native::service(base());
+    let mut seats = [None; 8];
+    let mut natives = [None; 8];
+    for index in 0..8 {
+        let entry = fighter_entry(manager, index as i32);
+        if entry == 0 {
+            continue;
+        }
+        if entry % 8 != 0 {
+            return Err(("online_entry_alignment", Reason::Binding));
+        }
+        // A peer that left or whose fighter is gone has no readable
+        // controller: it no longer counts. The local entry must be readable,
+        // or `online_bind` finds no entry on the local slot.
+        let Ok((ctrl, info)) = native::controller(base(), entry) else {
+            continue;
+        };
+        let slot = read_u32(ctrl + 8);
+        if slot >= 8 {
+            return Err(("online_slot_bounds", Reason::Binding));
+        }
+        let n = native::resolve(base(), ctrl, info, slot as u8).ok().filter(|&n| native::single_human(n));
+        seats[index] = Some(online::Seat {
+            slot: slot as u8,
+            native_ai: native::native_ai(ctrl, info, service, slot as u8),
+            qualified: n.is_some(),
+        });
+        natives[index] = n;
+    }
+    match online::online_bind(mask, &seats) {
+        Ok(index) => natives[index].ok_or(("online_local_entry", Reason::Binding)),
+        Err(online::Refusal::NativeAi) => Err(("online_native_ai", Reason::NativeCpu)),
+        Err(online::Refusal::Local) => Err(("online_local_not_human", Reason::Binding)),
+        Err(online::Refusal::Slots) => Err(("online_pair_or_slot", Reason::Binding)),
+    }
+}
+
+/// Any native AI among the manager's entries (Online1v1 lease isolation).
+/// Unreadable or out-of-range entries count as present: the lease is dropped.
+unsafe fn native_ai_present(manager: usize) -> bool {
+    let service = native::service(base());
+    (0..8).any(|index| {
+        let entry = fighter_entry(manager, index);
+        if entry == 0 {
+            return false;
+        }
+        if entry % 8 != 0 {
+            return true;
+        }
+        let Ok((ctrl, info)) = native::controller(base(), entry) else {
+            return false;
+        };
+        let slot = read_u32(ctrl + 8);
+        slot >= 8 || native::native_ai(ctrl, info, service, slot as u8)
+    })
+}
+
+/// The two-human rule every entry must pass (Local Wireless, unchanged).
+unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<Native, &'static str> {
     let mut slots = [None; 8];
     let mut natives = [None; 8];
     for index in 0..8 {
@@ -60,6 +127,7 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         *SCENE.0.get() = scene;
         *MASK.0.get() = 0;
         *LEASE.0.get() = None;
+        *RETAKES.0.get() = 0;
         if scene.is_some() {
             diag_event(format_args!("scene scope={scope:?} slot={slot}"));
         }
@@ -79,13 +147,27 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
     }
     let n = match pair(scope, manager, *MASK.0.get()) {
         Ok(n) => n,
-        Err(gate) => return none(gate, Reason::Binding),
+        Err((gate, why)) => return none(gate, why),
     };
     let ready_go = call_bool(&IS_READY_GO, manager);
     if ready_go && (*LEASE.0.get()).is_none() {
         let (phase, d0, stage_id) = native::stage_state(n.service);
+        // The first lease of a scene starts at phase 1 (as before). Online1v1
+        // since 0.2.10: a dropped lease is retaken at most LEASE_RETAKES
+        // times, once no native AI runs (`pair` just checked every entry) and
+        // d0 is clear again. Local Wireless is unchanged.
+        let wanted = SETTINGS.load().pilot;
+        let taken = &mut *RETAKES.0.get();
+        let progress = if scope != Scope::Online1v1 || *taken == 0 {
+            Stage::start(wanted, true, phase, d0)
+        } else if *taken <= online::LEASE_RETAKES {
+            Stage::retake(wanted, true, phase, d0)
+        } else {
+            None
+        };
         if stage_id != -1 && stage_id != 0x138 {
-            if let Some(progress) = Stage::start(SETTINGS.load().pilot, true, phase, d0) {
+            if let Some(progress) = progress {
+                *taken = taken.saturating_add(1);
                 *LEASE.0.get() = Some(Lease {
                     scope,
                     manager,
@@ -141,6 +223,13 @@ pub(super) unsafe extern "C" fn begin(ctx: &mut InlineCtx) {
     }
     let (_, d0, stage_id) = native::stage_state(lease.service);
     if stage_id != lease.stage_id || d0 & 1 != 0 {
+        *LEASE.0.get() = None;
+        return;
+    }
+    // Online1v1 (0.2.10): a peer handed to a CPU, or any secondary AI, may
+    // appear mid-battle without d0 set yet; isolating the manager call would
+    // then hide or change that native AI's draws on this console only.
+    if lease.scope == Scope::Online1v1 && native_ai_present(lease.manager) {
         *LEASE.0.get() = None;
         return;
     }

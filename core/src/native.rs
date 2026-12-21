@@ -90,6 +90,18 @@ pub unsafe fn single_human(n: Native) -> bool {
     read::<usize>(n.ctrl + 0x60) == 0 && read::<usize>(n.ai + 0x980) == 0
 }
 
+/// Any native AI on a (possibly remote) entry: an operation CPU in the
+/// controller, the fighter information (the flag `is_operation_cpu` reads) or
+/// the service's per-slot byte, or a secondary AI (`single_human`'s fields).
+/// Reads only validated pointers; a missing AI object has no secondary AI.
+pub unsafe fn native_ai(ctrl: usize, info: usize, service: Option<usize>, slot: u8) -> bool {
+    read::<u8>(ctrl + 0x70) != 0
+        || read::<u8>(info + 0x92) != 0
+        || service.is_some_and(|s| read::<u8>(s + 0x80 + usize::from(slot & 7)) != 0)
+        || read::<usize>(ctrl + 0x60) != 0
+        || ptr_at(ctrl + 0x58).is_some_and(|ai| read::<usize>(ai + 0x980) != 0)
+}
+
 /// Native manager inputs/identity used for the scene-wide online lease.
 pub unsafe fn stage_state(service: usize) -> (i32, u8, i32) {
     (read(service + 0x1fc), read(service + 0xd0), read(service + 0x150))

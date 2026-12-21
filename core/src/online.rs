@@ -128,6 +128,54 @@ pub fn battle_entry(scope: Scope, mask: u8, slots: &[Option<u8>; 8]) -> Option<u
     }
 }
 
+/// One occupied FighterEntry of an online battle as the runtime read it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seat {
+    /// The controller slot (`ctrl+8`), below 8.
+    pub slot: u8,
+    /// Any native AI on the entry: an operation CPU (the game hands a departed
+    /// player's fighter to one) or a secondary AI (`native::native_ai`).
+    pub native_ai: bool,
+    /// The full local qualification (`native::resolve` and `single_human`).
+    /// Only the local entry needs it.
+    pub qualified: bool,
+}
+
+/// Why an online battle binding was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// No single local slot, no entry on it, a duplicate slot or a bad count.
+    Slots,
+    /// A native AI runs in this battle. The analysis lease would hide or change
+    /// its draws, and think warms analysis it reads, so nothing is driven.
+    NativeAi,
+    /// The local entry is no live, loaded human with a single AI (for example
+    /// eliminated, or handed to a CPU).
+    Local,
+}
+
+/// Quickplay, Elite and Battle Arena binding since 0.2.10. Peers only count
+/// for slot accounting and native AI: a peer that left (no entry or no
+/// readable controller, so `None`) or was eliminated (loaded or not) does not
+/// end the binding while the local entry stays a qualified human. One to four
+/// entries, because peers may leave mid-battle.
+pub fn online_bind(mask: u8, seats: &[Option<Seat>; 8]) -> Result<usize, Refusal> {
+    if seats.iter().flatten().any(|seat| seat.native_ai) {
+        return Err(Refusal::NativeAi);
+    }
+    let slots = seats.map(|seat| seat.map(|seat| seat.slot));
+    let index = select_entry(mask, &slots, 1..=4).ok_or(Refusal::Slots)?;
+    match seats[index] {
+        Some(seat) if seat.qualified => Ok(index),
+        _ => Err(Refusal::Local),
+    }
+}
+
+/// How many times one battle scene may take its analysis lease after the
+/// first. A dropped lease (native CPU presence, a changed singleton) is
+/// retaken only when its conditions hold again; this bounds flapping.
+pub const LEASE_RETAKES: u8 = 4;
+
 fn select_entry(mask: u8, slots: &[Option<u8>; 8], players: core::ops::RangeInclusive<usize>) -> Option<usize> {
     let local = local_slot(mask)?;
     let mut occupied = 0u8;
@@ -163,6 +211,20 @@ pub enum Stage {
 impl Stage {
     pub fn start(wanted: bool, human_only: bool, phase: i32, d0: u8) -> Option<Self> {
         (wanted && human_only && phase == 1 && d0 & 1 == 0).then_some(Self::Pending(0))
+    }
+
+    /// Retake after a dropped lease: analysis already reached phase 2 in this
+    /// scene (by an earlier lease or natively), and again no native AI runs
+    /// the manager. Phase 1 starts a bounded attempt as `start` does.
+    pub fn retake(wanted: bool, human_only: bool, phase: i32, d0: u8) -> Option<Self> {
+        if !(wanted && human_only && d0 & 1 == 0) {
+            return None;
+        }
+        match phase {
+            1 => Some(Self::Pending(0)),
+            2 => Some(Self::Ready),
+            _ => None,
+        }
     }
 
     /// True means isolate this entire manager call and temporarily supply d0.
@@ -528,6 +590,118 @@ mod tests {
         // Online d1 rechecks stage analysis; keep the lease on a regression.
         stage.after(1);
         assert!(stage.before(false));
+    }
+
+    fn human(slot: u8) -> Option<Seat> {
+        Some(Seat { slot, native_ai: false, qualified: true })
+    }
+
+    fn four_humans() -> [Option<Seat>; 8] {
+        let mut seats = [None; 8];
+        for (index, seat) in seats.iter_mut().take(4).enumerate() {
+            *seat = human(index as u8);
+        }
+        seats
+    }
+
+    #[test]
+    fn a_peer_leaving_mid_battle_keeps_the_binding() {
+        // R537 session 2 shape: four entries, the local player on slot 0.
+        let mut seats = four_humans();
+        assert_eq!(online_bind(1, &seats), Ok(0));
+        // 4 -> 3 -> 2 -> 1: departed peers have no entry (or no readable controller).
+        for gone in [3, 2, 1] {
+            seats[gone] = None;
+            assert_eq!(online_bind(1, &seats), Ok(0), "after entry {gone} left");
+        }
+        // The local entry may sit at any index and slot.
+        let mut seats = four_humans();
+        seats[2] = human(6);
+        seats[1] = None;
+        assert_eq!(online_bind(1 << 6, &seats), Ok(2));
+    }
+
+    #[test]
+    fn an_eliminated_peer_keeps_the_binding() {
+        let mut seats = four_humans();
+        // Out of stocks: still an entry, no longer a loaded, qualified human.
+        seats[3] = Some(Seat { slot: 3, native_ai: false, qualified: false });
+        assert_eq!(online_bind(1, &seats), Ok(0));
+        seats[2] = Some(Seat { slot: 2, native_ai: false, qualified: false });
+        assert_eq!(online_bind(1, &seats), Ok(0));
+    }
+
+    #[test]
+    fn a_peer_handed_to_a_cpu_refuses_the_binding() {
+        // R537 session 2, frame 162440: peer entry 3 turned `is_operation_cpu`.
+        let mut seats = four_humans();
+        seats[3] = Some(Seat { slot: 3, native_ai: true, qualified: false });
+        assert_eq!(online_bind(1, &seats), Err(Refusal::NativeAi));
+        // A peer's secondary AI (a subfighter) is native AI as well.
+        let mut seats = four_humans();
+        seats[1] = Some(Seat { slot: 1, native_ai: true, qualified: true });
+        assert_eq!(online_bind(1, &seats), Err(Refusal::NativeAi));
+        // Once that entry is gone, the binding holds again.
+        seats[1] = None;
+        assert_eq!(online_bind(1, &seats), Ok(0));
+    }
+
+    #[test]
+    fn the_local_fighter_eliminated_or_handed_to_a_cpu_releases() {
+        let mut seats = four_humans();
+        seats[0] = Some(Seat { slot: 0, native_ai: false, qualified: false });
+        assert_eq!(online_bind(1, &seats), Err(Refusal::Local));
+        seats[0] = Some(Seat { slot: 0, native_ai: true, qualified: false });
+        assert_eq!(online_bind(1, &seats), Err(Refusal::NativeAi));
+        // No local entry at all (its fighter is gone).
+        seats[0] = None;
+        assert_eq!(online_bind(1, &seats), Err(Refusal::Slots));
+    }
+
+    #[test]
+    fn online_bind_keeps_slot_accounting_strict() {
+        let mut seats = four_humans();
+        // Duplicate or reused slot, local or remote.
+        seats[3] = human(1);
+        assert_eq!(online_bind(1, &seats), Err(Refusal::Slots));
+        assert_eq!(online_bind(1 << 1, &seats), Err(Refusal::Slots));
+        // A reused slot after its first owner left is one fighter again.
+        seats[1] = None;
+        assert_eq!(online_bind(1 << 1, &seats), Ok(3));
+        // Several or no local slots; a local slot without an entry.
+        let seats = four_humans();
+        assert_eq!(online_bind(0b11, &seats), Err(Refusal::Slots));
+        assert_eq!(online_bind(0, &seats), Err(Refusal::Slots));
+        assert_eq!(online_bind(1 << 6, &seats), Err(Refusal::Slots));
+        // Five entries is no online battle.
+        let mut five = four_humans();
+        five[4] = human(4);
+        assert_eq!(online_bind(1, &five), Err(Refusal::Slots));
+    }
+
+    #[test]
+    fn local_wireless_binding_is_unchanged() {
+        // LW keeps `battle_entry`'s two-entry rule; `online_bind` is Online1v1 only.
+        let mut slots = [None; 8];
+        slots[0] = Some(0);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+        slots[1] = Some(1);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), Some(0));
+        slots[2] = Some(2);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+    }
+
+    #[test]
+    fn a_dropped_lease_is_retaken_only_without_native_ai() {
+        assert_eq!(Stage::retake(true, true, 2, 0), Some(Stage::Ready));
+        assert_eq!(Stage::retake(true, true, 1, 0), Some(Stage::Pending(0)));
+        assert_eq!(Stage::retake(true, true, 0, 0), None);
+        assert_eq!(Stage::retake(true, true, 2, 1), None);
+        assert_eq!(Stage::retake(true, false, 2, 0), None);
+        assert_eq!(Stage::retake(false, true, 2, 0), None);
+        // A first lease still needs phase 1.
+        assert_eq!(Stage::start(true, true, 2, 0), None);
+        const { assert!(LEASE_RETAKES > 0 && LEASE_RETAKES < 16) };
     }
 
     #[test]
