@@ -30,33 +30,19 @@ unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, (&'stat
     if scope != Scope::Online1v1 {
         return pair_strict(scope, manager, mask).map_err(|gate| (gate, Reason::Binding));
     }
-    let service = native::service(base());
+    let service = native::service(base()).ok_or(("service", Reason::Binding))?;
     let mut seats = [None; 8];
     let mut natives = [None; 8];
     for index in 0..8 {
         let entry = fighter_entry(manager, index as i32);
-        if entry == 0 {
-            continue;
-        }
-        if entry % 8 != 0 {
-            return Err(("online_entry_alignment", Reason::Binding));
-        }
-        // A peer that left or whose fighter is gone has no readable
-        // controller: it no longer counts. The local entry must be readable,
-        // or `online_bind` finds no entry on the local slot.
-        let Ok((ctrl, info)) = native::controller(base(), entry) else {
-            continue;
+        let Some(peer) = native::online_entry(base(), entry, service)? else { continue };
+        let slot = peer.slot;
+        let n = if !peer.native_ai && mask == 1 << slot {
+            native::resolve(base(), peer.ctrl, peer.info, slot).ok().filter(|&n| native::single_human(n))
+        } else {
+            None
         };
-        let slot = read_u32(ctrl + 8);
-        if slot >= 8 {
-            return Err(("online_slot_bounds", Reason::Binding));
-        }
-        let n = native::resolve(base(), ctrl, info, slot as u8).ok().filter(|&n| native::single_human(n));
-        seats[index] = Some(online::Seat {
-            slot: slot as u8,
-            native_ai: native::native_ai(ctrl, info, service, slot as u8),
-            qualified: n.is_some(),
-        });
+        seats[index] = Some(online::Seat { slot, native_ai: peer.native_ai, qualified: n.is_some() });
         natives[index] = n;
     }
     match online::online_bind(mask, &seats) {
@@ -70,20 +56,11 @@ unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, (&'stat
 /// Any native AI among the manager's entries (Online1v1 lease isolation).
 /// Unreadable or out-of-range entries count as present: the lease is dropped.
 unsafe fn native_ai_present(manager: usize) -> bool {
-    let service = native::service(base());
-    (0..8).any(|index| {
-        let entry = fighter_entry(manager, index);
-        if entry == 0 {
-            return false;
-        }
-        if entry % 8 != 0 {
-            return true;
-        }
-        let Ok((ctrl, info)) = native::controller(base(), entry) else {
-            return false;
-        };
-        let slot = read_u32(ctrl + 8);
-        slot >= 8 || native::native_ai(ctrl, info, service, slot as u8)
+    let Some(service) = native::service(base()) else { return true };
+    (0..8).any(|index| match native::online_entry(base(), fighter_entry(manager, index), service) {
+        Ok(Some(peer)) => peer.native_ai,
+        Ok(None) => false,
+        Err(_) => true,
     })
 }
 

@@ -8,6 +8,7 @@
 //! AI random stream (stream 4, `ai`), and the shared stream is put back
 //! before returning, so the AI's draws never reach the checked stream.
 use crate::pad::{self, MappedInputs};
+use crate::reason::Reason;
 use core::ptr;
 
 pub mod offsets {
@@ -56,12 +57,20 @@ unsafe fn ptr_at(address: usize) -> Option<usize> {
     (value != 0 && value % 8 == 0).then_some(value)
 }
 
-/// The controller and fighter-info pointers of a `FighterEntry`.
-pub unsafe fn controller(base: usize, entry: usize) -> Result<(usize, usize), &'static str> {
-    let ctrl = ptr_at(entry + offsets::ENTRY_CONTROLLER).ok_or("controller_pointer")?;
+unsafe fn check_controller(base: usize, ctrl: usize) -> Result<(), &'static str> {
+    if ctrl == 0 || ctrl % 8 != 0 {
+        return Err("controller_pointer");
+    }
     if read::<usize>(ctrl) != base + offsets::CONTROLLER_VTABLE {
         return Err("controller_vtable");
     }
+    Ok(())
+}
+
+/// The controller and fighter-info pointers of a `FighterEntry`.
+pub unsafe fn controller(base: usize, entry: usize) -> Result<(usize, usize), &'static str> {
+    let ctrl = read(entry + offsets::ENTRY_CONTROLLER);
+    check_controller(base, ctrl)?;
     let info = ptr_at(entry + offsets::ENTRY_INFO).ok_or("fighter_info_pointer")?;
     Ok((ctrl, info))
 }
@@ -90,16 +99,56 @@ pub unsafe fn single_human(n: Native) -> bool {
     read::<usize>(n.ctrl + 0x60) == 0 && read::<usize>(n.ai + 0x980) == 0
 }
 
-/// Any native AI on a (possibly remote) entry: an operation CPU in the
-/// controller, the fighter information (the flag `is_operation_cpu` reads) or
-/// the service's per-slot byte, or a secondary AI (`single_human`'s fields).
-/// Reads only validated pointers; a missing AI object has no secondary AI.
-pub unsafe fn native_ai(ctrl: usize, info: usize, service: Option<usize>, slot: u8) -> bool {
-    read::<u8>(ctrl + 0x70) != 0
-        || read::<u8>(info + 0x92) != 0
-        || service.is_some_and(|s| read::<u8>(s + 0x80 + usize::from(slot & 7)) != 0)
-        || read::<usize>(ctrl + 0x60) != 0
-        || ptr_at(ctrl + 0x58).is_some_and(|ai| read::<usize>(ai + 0x980) != 0)
+/// One controller observed by both online mapping and the manager hook.
+pub struct OnlineEntry {
+    pub ctrl: usize,
+    pub info: usize,
+    pub slot: u8,
+    pub native_ai: bool,
+}
+
+/// A missing controller does not erase the fighter-info CPU flag. With no
+/// slot to index, require all eight service flags clear before skipping it.
+/// A malformed live controller cannot establish that the peer left.
+pub unsafe fn online_entry(base: usize, entry: usize, service: usize) -> Result<Option<OnlineEntry>, (&'static str, Reason)> {
+    if entry == 0 {
+        return Ok(None);
+    }
+    if entry % 8 != 0 {
+        return Err(("online_entry_alignment", Reason::Binding));
+    }
+    let ctrl = read::<usize>(entry + offsets::ENTRY_CONTROLLER);
+    let info = read::<usize>(entry + offsets::ENTRY_INFO);
+    if info % 8 != 0 {
+        return Err(("fighter_info_pointer", Reason::Binding));
+    }
+    let cpu = ("online_native_ai", Reason::NativeCpu);
+    if ctrl == 0 {
+        if (info != 0 && read::<u8>(info + 0x92) != 0) || read::<u64>(service + 0x80) != 0 {
+            return Err(cpu);
+        }
+        return Ok(None);
+    }
+    check_controller(base, ctrl).map_err(|gate| (gate, Reason::Binding))?;
+    let slot = read::<u32>(ctrl + 8);
+    if slot >= 8 {
+        return Err(("online_slot_bounds", Reason::Binding));
+    }
+    let mut native_ai = read::<u8>(ctrl + 0x70) != 0
+        || read::<u8>(service + 0x80 + slot as usize) != 0
+        || read::<usize>(ctrl + 0x60) != 0;
+    if info == 0 {
+        return Err(if native_ai { cpu } else { ("fighter_info_pointer", Reason::Binding) });
+    }
+    native_ai |= read::<u8>(info + 0x92) != 0;
+    let ai = read::<usize>(ctrl + 0x58);
+    if !native_ai && ai != 0 {
+        if ai % 8 != 0 || read::<usize>(ai + 8) != ctrl {
+            return Err(("ai_controller_backlink", Reason::Binding));
+        }
+        native_ai = read::<usize>(ai + 0x980) != 0;
+    }
+    Ok(Some(OnlineEntry { ctrl, info, slot: slot as u8, native_ai }))
 }
 
 /// Native manager inputs/identity used for the scene-wide online lease.

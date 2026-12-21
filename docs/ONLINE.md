@@ -24,8 +24,11 @@ the Quickplay mode to), with the battle melee `0x0e` (Eden's Quickplay) or
 the pilot requires one to four entries on distinct slots, exactly one observed
 final input mapping (FIM) slot, and no native AI on any entry
 (`online::online_bind`, since 0.2.10). Only the local entry must be a loaded
-human controller with a single AI. A peer that left (no entry, or no readable
-controller) or was eliminated does not end the binding. Before 0.2.10 every
+human controller with a single AI. A departed or eliminated peer does not
+end the binding. If a controller is gone but its entry remains, both hooks
+check the remaining fighter information and all eight service CPU flags
+before skipping the entry. An invalid controller or a controller missing
+its fighter information stops driving and manager isolation. Before 0.2.10 every
 entry had to pass the local checks, so any change to a peer stopped the pilot
 for the rest of the match. In R537 (2026-12-21, seat2 Bridge stream frames
 162436–162566) a peer the game handed to a CPU stopped it about nine seconds
@@ -70,7 +73,7 @@ Since 0.2.7 a Battle Arena battle is admitted as well: melee `0x14` in mode
 arena room reads melee `0x00` in the same mode and stays off. In that run 0.2.5
 and a 0.2.6 candidate both stayed unarmed for the whole match, because no rule
 named this pair and every other `0x07xxxxxx` mode is refused. Since 0.2.9
-an arena battle uses the same two-to-four entry check as Quickplay.
+an arena battle uses the same entry checks as Quickplay.
 On 2026-12-19 build `e6d0b36` (0.2.8 code) drove the PC seat's
 Mario in a two-player mock OpenSmash arena battle against an Eden seat
 (`armed_level=3 reason=driving`, no `pilot cpu` re-issued in battle). What a
@@ -79,7 +82,7 @@ spectating console reads is not measured.
 The state export's `reason` byte (0.2.7) says why the CPU is not driving:
 the setting, no battle frames, an unsupported scope, no battle, the binding,
 before GO, the analysis lease, the AI not ready, unconfirmed translated hooks,
-multiple mapped slots or an unverified Local Wireless producer (`core/src/reason.rs`). The mapping
+native AI, multiple mapped slots or an unverified Local Wireless producer (`core/src/reason.rs`). The mapping
 hook stores it with relaxed atomic stores; nothing waits on it.
 
 Controller slots are resolved to entries, never assumed to equal entry IDs.

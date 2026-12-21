@@ -134,7 +134,7 @@ pub struct Seat {
     /// The controller slot (`ctrl+8`), below 8.
     pub slot: u8,
     /// Any native AI on the entry: an operation CPU (the game hands a departed
-    /// player's fighter to one) or a secondary AI (`native::native_ai`).
+    /// player's fighter to one) or a secondary AI (`native::online_entry`).
     pub native_ai: bool,
     /// The full local qualification (`native::resolve` and `single_human`).
     /// Only the local entry needs it.
@@ -155,8 +155,8 @@ pub enum Refusal {
 }
 
 /// Quickplay, Elite and Battle Arena binding since 0.2.10. Peers only count
-/// for slot accounting and native AI: a peer that left (no entry or no
-/// readable controller, so `None`) or was eliminated (loaded or not) does not
+/// for slot accounting and native AI. A peer that left (entry gone or
+/// controller removed with CPU flags clear) or was eliminated does not
 /// end the binding while the local entry stays a qualified human. One to four
 /// entries, because peers may leave mid-battle.
 pub fn online_bind(mask: u8, seats: &[Option<Seat>; 8]) -> Result<usize, Refusal> {
@@ -609,7 +609,7 @@ mod tests {
         // R537 session 2 shape: four entries, the local player on slot 0.
         let mut seats = four_humans();
         assert_eq!(online_bind(1, &seats), Ok(0));
-        // 4 -> 3 -> 2 -> 1: departed peers have no entry (or no readable controller).
+        // 4 -> 3 -> 2 -> 1: departed peers have no entry (or a removed controller with CPU flags clear).
         for gone in [3, 2, 1] {
             seats[gone] = None;
             assert_eq!(online_bind(1, &seats), Ok(0), "after entry {gone} left");
