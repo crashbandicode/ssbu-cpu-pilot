@@ -1,12 +1,12 @@
 # Changelog
 
-## v0.2.10 (local candidate)
+## v0.2.10
 
 - In a three- or four-player online match, the CPU keeps driving when another player leaves or is eliminated. Only your own fighter must remain a live human fighter. Before, any change to another player's fighter stopped the pilot for the rest of the match.
 - The pilot now stands down when the game hands a departed player's fighter to a computer player, or when another fighter has a second native AI. The new state reason `native_cpu` (13) reports this. The game may then run its own AI analysis, and driving beside it has not been shown to leave the match unchanged. The analysis lease is also dropped then. The pilot retakes it, at most four times in a match, once no native AI remains.
 - Local Wireless and offline play are unchanged.
 
-## v0.2.9 (local candidate)
+## v0.2.9 (not published on its own; released in v0.2.10)
 
 - Quickplay, Elite Smash and Battle Arena matches on the game's own netcode now allow two to four human fighters on distinct slots. The pilot still requires one local mapping. Local Wireless keeps its two-player limit.
 - The new state reason `local_pads` (12) explains why the pilot stands down after observing multiple mapped slots in an online battle. This can occur with Windows rollback. The pilot cannot drive the controller input exchanged by rollback.
