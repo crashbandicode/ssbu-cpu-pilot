@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.11
+
+- Fixes a memory error. Each time the plugin created a thread or a condition variable (which threads use to wait for each other), it wrote past the end of the memory it had reserved. This could cause rare random crashes. The plugin is now built with a corrected standard library.
+- No feature or behaviour changes.
+
 ## v0.2.10
 
 - In a three- or four-player online match, the CPU keeps driving when another player leaves or is eliminated. Only your own fighter must remain a live human fighter. Before, any change to another player's fighter stopped the pilot for the rest of the match.
