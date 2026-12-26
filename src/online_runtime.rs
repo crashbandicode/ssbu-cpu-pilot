@@ -64,7 +64,7 @@ unsafe fn native_ai_present(manager: usize) -> bool {
     })
 }
 
-/// The two-human rule every entry must pass (Local Wireless, unchanged).
+/// Every occupied Local Wireless entry must qualify as a loaded human.
 unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<Native, &'static str> {
     let mut slots = [None; 8];
     let mut natives = [None; 8];

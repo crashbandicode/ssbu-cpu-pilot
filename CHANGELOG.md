@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (Eden dev build)
+
+- Local Wireless accepts two to four human fighters on distinct slots. Each console drives only its own mapped fighter.
+
 ## v0.2.11
 
 - Fixes a memory error. Each time the plugin created a thread or a condition variable (which threads use to wait for each other), it wrote past the end of the memory it had reserved. This could cause rare random crashes. The plugin is now built with a corrected standard library.
@@ -13,7 +17,7 @@
 
 ## v0.2.9 (not published on its own; released in v0.2.10)
 
-- Quickplay, Elite Smash and Battle Arena matches on the game's own netcode now allow two to four human fighters on distinct slots. The pilot still requires one local mapping. Local Wireless keeps its two-player limit.
+- Quickplay, Elite Smash and Battle Arena matches on the game's own netcode now allow two to four human fighters on distinct slots. The pilot still requires one local mapping. Local Wireless was limited to two players in that release.
 - The new state reason `local_pads` (12) explains why the pilot stands down after observing multiple mapped slots in an online battle. This can occur with Windows rollback. The pilot cannot drive the controller input exchanged by rollback.
 
 ## v0.2.8

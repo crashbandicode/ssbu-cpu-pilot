@@ -122,8 +122,7 @@ pub fn local_entry(mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
 /// Quickplay, Elite and Battle Arenas share the historical Online1v1 scope.
 pub fn battle_entry(scope: Scope, mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
     match scope {
-        Scope::Online1v1 => select_entry(mask, slots, 2..=4),
-        Scope::LocalWireless => local_entry(mask, slots),
+        Scope::Online1v1 | Scope::LocalWireless => select_entry(mask, slots, 2..=4),
         _ => None,
     }
 }
@@ -537,15 +536,26 @@ mod tests {
     }
 
     #[test]
-    fn local_wireless_keeps_the_two_entry_limit() {
-        // The producer guard qualifies a call site, not the number of entries.
+    fn local_wireless_selects_only_the_station_slot_in_two_to_four_entries() {
         let mut slots = [None; 8];
-        slots[0] = Some(3);
-        slots[2] = Some(0);
-        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), Some(2));
-        slots[4] = Some(5);
+        for (entry, slot) in [(0, 3), (2, 0), (4, 5), (6, 7)] {
+            slots[entry] = Some(slot);
+            if entry == 0 {
+                assert_eq!(battle_entry(Scope::LocalWireless, 1 << slot, &slots), None);
+                continue;
+            }
+            for (index, owned) in slots.iter().enumerate() {
+                if let Some(owned) = owned {
+                    assert_eq!(battle_entry(Scope::LocalWireless, 1 << owned, &slots), Some(index));
+                }
+            }
+            assert_eq!(battle_entry(Scope::LocalWireless, 0b1001, &slots), None);
+            assert_eq!(battle_entry(Scope::LocalWireless, 1 << 1, &slots), None);
+        }
+        slots[7] = Some(2);
         assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
-        slots[6] = Some(7);
+        slots[7] = None;
+        slots[6] = Some(5);
         assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
     }
 
@@ -680,14 +690,11 @@ mod tests {
     }
 
     #[test]
-    fn local_wireless_binding_is_unchanged() {
-        // LW keeps `battle_entry`'s two-entry rule; `online_bind` is Online1v1 only.
-        let mut slots = [None; 8];
-        slots[0] = Some(0);
-        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
-        slots[1] = Some(1);
-        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), Some(0));
-        slots[2] = Some(2);
+    fn local_wireless_requires_a_peer_even_when_online_bind_can_continue() {
+        let mut seats = [None; 8];
+        seats[0] = Some(Seat { slot: 0, native_ai: false, qualified: true });
+        let slots = seats.map(|seat| seat.map(|s| s.slot));
+        assert_eq!(online_bind(1, &seats), Ok(0));
         assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
     }
 

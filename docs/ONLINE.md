@@ -91,8 +91,10 @@ validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
 
 ## Local Wireless on 13.0.5
 
-A Local Wireless battle uses melee `0x01` and mode `0x02010000`. It retains
-the two-player limit and shares Quickplay's native AI analysis and state restoration.
+The Pilot recognizes melee `0x01` and mode `0x02010000` as a Local Wireless battle.
+The Eden dev build accepts two to four loaded human fighters on distinct slots. Each
+console needs exactly one mapped local slot and drives only the entry on that slot.
+It shares Quickplay's native AI analysis and state restoration.
 The pilot accepts a mapping call only from the network producer, identified by
 the main-relative return address `0x1755254` on the verified game version.
 The bulk caller returns to `0x17546f8` and passes through. The waiting room
