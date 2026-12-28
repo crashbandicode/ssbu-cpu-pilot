@@ -119,10 +119,12 @@ pub fn local_entry(mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
 }
 
 /// The runtime validates a loaded human controller for every occupied entry.
-/// Quickplay, Elite and Battle Arenas share the historical Online1v1 scope.
+/// Quickplay, Elite and Battle Arenas share the historical Online1v1 scope
+/// (two to four entries). A Local Wireless room holds up to eight fighters.
 pub fn battle_entry(scope: Scope, mask: u8, slots: &[Option<u8>; 8]) -> Option<usize> {
     match scope {
-        Scope::Online1v1 | Scope::LocalWireless => select_entry(mask, slots, 2..=4),
+        Scope::Online1v1 => select_entry(mask, slots, 2..=4),
+        Scope::LocalWireless => select_entry(mask, slots, 2..=8),
         _ => None,
     }
 }
@@ -557,6 +559,44 @@ mod tests {
         slots[7] = None;
         slots[6] = Some(5);
         assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+    }
+
+    #[test]
+    fn local_wireless_accepts_two_to_eight_entries_and_online_stays_at_four() {
+        // n entries: entry i on slot 7 - i, so entry 0 is always on slot 7.
+        let room = |n: usize| {
+            let mut slots = [None; 8];
+            for (index, s) in slots.iter_mut().take(n).enumerate() {
+                *s = Some(7 - index as u8);
+            }
+            slots
+        };
+        for n in 1..=8 {
+            let slots = room(n);
+            let lw = (2..=8).contains(&n);
+            let online = (2..=4).contains(&n);
+            for index in 0..n {
+                let mask = 1 << (7 - index);
+                assert_eq!(battle_entry(Scope::LocalWireless, mask, &slots), lw.then_some(index), "lw n={n}");
+                assert_eq!(battle_entry(Scope::Online1v1, mask, &slots), online.then_some(index), "online n={n}");
+            }
+        }
+        // Five and eight accepted, with the console's own fighter on slot 7.
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 7, &room(5)), Some(0));
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 7, &room(8)), Some(0));
+        assert_eq!(battle_entry(Scope::Online1v1, 1 << 7, &room(5)), None);
+        // One entry: no peer.
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 7, &room(1)), None);
+        // A ninth fighter cannot be distinct: eight entries already use every
+        // slot, and a ninth controller slot (8) is out of bounds.
+        let mut nine = room(8);
+        nine[7] = Some(8);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 7, &nine), None);
+        nine[7] = Some(7);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 7, &nine), None);
+        // Still exactly one local slot, and it must be one of the entries.
+        assert_eq!(battle_entry(Scope::LocalWireless, (1 << 7) | (1 << 6), &room(8)), None);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1 << 0, &room(5)), None);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 ## Unreleased (Eden dev build)
 
-- Local Wireless accepts two to four human fighters on distinct slots. Each console drives only its own mapped fighter.
+- Local Wireless accepts two to eight human fighters on distinct slots. Each console drives only its own mapped fighter. Quickplay, Elite Smash and Battle Arena keep two to four.
 
 ## v0.2.11
 
