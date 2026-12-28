@@ -538,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn local_wireless_selects_only_the_station_slot_in_two_to_four_entries() {
+    fn local_wireless_selects_only_the_station_slot() {
         let mut slots = [None; 8];
         for (entry, slot) in [(0, 3), (2, 0), (4, 5), (6, 7)] {
             slots[entry] = Some(slot);
@@ -554,8 +554,9 @@ mod tests {
             assert_eq!(battle_entry(Scope::LocalWireless, 0b1001, &slots), None);
             assert_eq!(battle_entry(Scope::LocalWireless, 1 << 1, &slots), None);
         }
+        // A fifth fighter is accepted in Local Wireless (up to eight).
         slots[7] = Some(2);
-        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
+        assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), Some(2));
         slots[7] = None;
         slots[6] = Some(5);
         assert_eq!(battle_entry(Scope::LocalWireless, 1, &slots), None);
