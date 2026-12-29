@@ -16,7 +16,7 @@ is Online Deluxe's, here the test card's build `39dc8b8c` (0.10.9, not
 released). The bar at the top and the small pad at the bottom are two of the
 card's other plugins, TrainingRooms and the gamepad overlay.*
 
-**Status:** 0.2.11 is 0.2.10 with a memory fix ([changelog](CHANGELOG.md)). 0.2.10 drives online fights with two to four players, keeps driving when another player leaves, and stands down beside a native CPU. On the OpenSmash PC client it drove the player's fighter in all 10 public Quickplay matches of run R549 on December 21, 2026, including two three-player matches. **Hardware tested:** Version 0.2.7 drove the Switch player's fighter in an OpenSmash Online Quickplay match to Results on December 19, 2026; 0.2.8 changes only the PC path. Version 0.2.4 ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+**Status:** 0.2.12 plays in Local Wireless rooms of up to eight fighters ([changelog](CHANGELOG.md)). It was tested in the Eden emulator in Local Wireless matches of four; five to eight fighters in one match are not tested yet. 0.2.11 is 0.2.10 with a memory fix. 0.2.10 drives online fights with two to four players, keeps driving when another player leaves, and stands down beside a native CPU. On the OpenSmash PC client it drove the player's fighter in all 10 public Quickplay matches of run R549 on December 21, 2026, including two three-player matches. **Hardware tested:** Version 0.2.7 drove the Switch player's fighter in an OpenSmash Online Quickplay match to Results on December 19, 2026; 0.2.8 changes only the PC path. Version 0.2.4 ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
 
 The Local Wireless implementation passed five two-player Eden matches. Version 0.2.4 passed its Eden check on November 12. The operator also reported 0.2.2 driving P1 in an Elite Smash match on November 2. [Results](docs/EDEN-RESULTS.md).
 
@@ -35,9 +35,10 @@ Press **L+R+Down** until Online Deluxe shows the **CPU Pilot** page, then
 
 - **Where the CPU plays P1:** Training, offline matches, Quickplay and Elite
   Smash battles, and (since 0.2.3) the practice in Quickplay's waiting room.
-  When a match is found there, the CPU keeps P1 in the match. In a two-player
-  Local Wireless battle, the P1 setting controls your own fighter, including
-  P2 when you join as the guest. You select the fighter and ready up as usual.
+  When a match is found there, the CPU keeps P1 in the match. In a Local
+  Wireless battle of two to eight fighters (since 0.2.12; before, two only),
+  the P1 setting controls your own fighter, including P2 when you join as the
+  guest. You select the fighter and ready up as usual.
   [Watch the guest pilot play](docs/ONLINE.md#local-wireless-on-1305). Menus stay yours. P1 wears the HUD tag `CPU Lv<n>`
   (the waiting-room practice shows no tag).
 - **Level:** **L+R+X** steps it 1 → 9 → 1 while the CPU plays P1. It starts at
@@ -70,7 +71,7 @@ CPU Pilot v0.2.5 supports both host and guest fighters in Local Wireless matches
 
 ### Copy to the SD card
 
-1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.11/libssbu_cpu_pilot.nro).
+1. Close Smash. Download [libssbu_cpu_pilot.nro](https://git.syntaxbyexample.com/intpa/ssbu-cpu-pilot/releases/download/v0.2.12/libssbu_cpu_pilot.nro).
 2. Copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_cpu_pilot.nro`. Create missing folders, then restart Smash.
 
 Keep `SHA256SUMS.txt` and `manifest.json` on your computer for file verification.

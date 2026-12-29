@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased (Eden dev build)
+## v0.2.12
 
-- Local Wireless accepts two to eight human fighters on distinct slots. Each console drives only its own mapped fighter. Quickplay, Elite Smash and Battle Arena keep two to four.
+- The pilot now plays in Local Wireless rooms of up to eight fighters. Before, it only played Local Wireless matches of two. Each console drives only its own fighter.
+- Tested in the Eden emulator in Local Wireless matches of four. Matches of five to eight fighters are not tested yet.
+- Quickplay, Elite Smash and Battle Arena still allow two to four fighters. Two-player matches, offline modes and Nintendo online work as in v0.2.11.
+- With the pilot on slots 5 to 8, the fighter's name tag does not show `CPU Lv<n>`. The pilot still drives it.
 
 ## v0.2.11
 

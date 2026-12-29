@@ -92,7 +92,8 @@ validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
 ## Local Wireless on 13.0.5
 
 The Pilot recognizes melee `0x01` and mode `0x02010000` as a Local Wireless battle.
-The Eden dev build accepts two to eight loaded human fighters on distinct slots. Each
+Since 0.2.12 it accepts two to eight loaded human fighters on distinct slots (Eden
+tested with four; five to eight not tested). Each
 console needs exactly one mapped local slot and drives only the entry on that slot.
 It shares Quickplay's native AI analysis and state restoration.
 The pilot accepts a mapping call only from the network producer, identified by
