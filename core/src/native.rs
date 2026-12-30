@@ -7,7 +7,9 @@
 //! game thread during a battle. Every AI call runs on a private copy of the
 //! AI random stream (stream 4, `ai`), and the shared stream is put back
 //! before returning, so the AI's draws never reach the checked stream.
+use crate::online::EntryAi;
 use crate::pad::{self, MappedInputs};
+use crate::partner::{AiImage, AI_SIZE, KEEP, PARTNER};
 use crate::reason::Reason;
 use core::ptr;
 
@@ -93,10 +95,14 @@ pub unsafe fn scope(base: usize) -> crate::online::Scope {
     )
 }
 
-/// Human-only online isolation must not hide native subfighter AI draws.
-/// set_rank also follows ai+0x980; reject that second AI before arming.
-pub unsafe fn single_human(n: Native) -> bool {
-    read::<usize>(n.ctrl + 0x60) == 0 && read::<usize>(n.ai + 0x980) == 0
+/// The entry's controller follows no leader: Popo's, never Nana's.
+pub unsafe fn leads_itself(n: Native) -> bool {
+    read::<usize>(n.ctrl + 0x60) == 0
+}
+
+/// The fighter leads a partner with an AI of its own.
+pub unsafe fn has_partner(n: Native) -> bool {
+    read::<usize>(n.ai + PARTNER) != 0
 }
 
 /// One controller observed by both online mapping and the manager hook.
@@ -104,7 +110,7 @@ pub struct OnlineEntry {
     pub ctrl: usize,
     pub info: usize,
     pub slot: u8,
-    pub native_ai: bool,
+    pub ai: EntryAi,
 }
 
 /// A missing controller does not erase the fighter-info CPU flag. With no
@@ -134,21 +140,23 @@ pub unsafe fn online_entry(base: usize, entry: usize, service: usize) -> Result<
     if slot >= 8 {
         return Err(("online_slot_bounds", Reason::Binding));
     }
-    let mut native_ai = read::<u8>(ctrl + 0x70) != 0
-        || read::<u8>(service + 0x80 + slot as usize) != 0
-        || read::<usize>(ctrl + 0x60) != 0;
+    let mut found = EntryAi {
+        operation_cpu: read::<u8>(ctrl + 0x70) != 0 || read::<u8>(service + 0x80 + slot as usize) != 0,
+        follower: read::<usize>(ctrl + 0x60) != 0,
+        partner: false,
+    };
     if info == 0 {
-        return Err(if native_ai { cpu } else { ("fighter_info_pointer", Reason::Binding) });
+        return Err(if crate::online::plays_itself(found) { cpu } else { ("fighter_info_pointer", Reason::Binding) });
     }
-    native_ai |= read::<u8>(info + 0x92) != 0;
+    found.operation_cpu |= read::<u8>(info + 0x92) != 0;
     let ai = read::<usize>(ctrl + 0x58);
-    if !native_ai && ai != 0 {
+    if !crate::online::plays_itself(found) && ai != 0 {
         if ai % 8 != 0 || read::<usize>(ai + 8) != ctrl {
             return Err(("ai_controller_backlink", Reason::Binding));
         }
-        native_ai = read::<usize>(ai + 0x980) != 0;
+        found.partner = read::<usize>(ai + PARTNER) != 0;
     }
-    Ok(Some(OnlineEntry { ctrl, info, slot: slot as u8, native_ai }))
+    Ok(Some(OnlineEntry { ctrl, info, slot: slot as u8, ai: found }))
 }
 
 /// Native manager inputs/identity used for the scene-wide online lease.
@@ -330,4 +338,65 @@ pub unsafe fn release(base: usize, n: Native, old_rank: i32) {
     let shared: Stream = read(n.random);
     set_rank(base, n, old_rank, false);
     write(n.random, shared);
+}
+
+/// The service's shared scalars: d0, the stage and the AI's counters.
+const SERVICE_SCALARS: usize = 0xd0;
+const SERVICE_SCALARS_SIZE: usize = 0x134;
+
+/// The pilot's decision state while the game thinks for a partner itself, and
+/// room for the game's own bytes during a call (`partner`).
+pub struct Isolation {
+    decision: AiImage,
+    game: AiImage,
+    service: [u8; SERVICE_SCALARS_SIZE],
+}
+
+impl Isolation {
+    pub const fn new() -> Self {
+        Self { decision: AiImage::new(), game: AiImage::new(), service: [0; SERVICE_SCALARS_SIZE] }
+    }
+
+    unsafe fn save(&mut self, n: Native) {
+        ptr::copy_nonoverlapping(n.ai as *const u8, self.game.0.as_mut_ptr(), AI_SIZE);
+        ptr::copy_nonoverlapping((n.service + SERVICE_SCALARS) as *const u8, self.service.as_mut_ptr(), SERVICE_SCALARS_SIZE);
+    }
+
+    /// Takes the decision out and puts the game's bytes back.
+    unsafe fn restore(&mut self, n: Native) {
+        ptr::copy_nonoverlapping(n.ai as *const u8, self.decision.0.as_mut_ptr(), AI_SIZE);
+        put(n.ai, &self.game);
+        ptr::copy_nonoverlapping(self.service.as_ptr(), (n.service + SERVICE_SCALARS) as *mut u8, SERVICE_SCALARS_SIZE);
+    }
+}
+
+impl Default for Isolation {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+unsafe fn put(ai: usize, image: &AiImage) {
+    ptr::copy_nonoverlapping(image.0.as_ptr().add(KEEP), (ai + KEEP) as *mut u8, AI_SIZE - KEEP);
+}
+
+/// `arm` with the game's AI object, its partner's and the service unchanged.
+/// `set_rank` also gives the partner the rank, so she is unlinked for the call.
+pub unsafe fn arm_isolated(base: usize, n: Native, rank_value: u8, isolation: &mut Isolation) -> Stream {
+    isolation.save(n);
+    write(n.ai + PARTNER, 0usize);
+    let (_, private) = arm(base, n, rank_value);
+    isolation.restore(n);
+    private
+}
+
+/// `think` from the pilot's own decision state, with the game's AI object and
+/// the service unchanged. There is nothing to restore when the pilot lets go.
+pub unsafe fn think_isolated(base: usize, n: Native, private: &mut Stream, isolation: &mut Isolation) -> MappedInputs {
+    isolation.save(n);
+    isolation.decision.rebase(&isolation.game);
+    put(n.ai, &isolation.decision);
+    let decision = think(base, n, private);
+    isolation.restore(n);
+    decision
 }

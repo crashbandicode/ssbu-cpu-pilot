@@ -1,7 +1,7 @@
 //! Online binding and the scene-wide native analysis lease. All state below
 //! belongs to the game thread, just like PILOT. No fighter input is written here.
 use super::*;
-use ssbu_cpu_pilot_core::online::{self, Route, Scope, Stage};
+use ssbu_cpu_pilot_core::online::{self, Analysis, Route, Scope, Stage};
 
 struct Lease {
     scope: Scope,
@@ -25,28 +25,32 @@ static RETAKES: Owned<u8> = Owned(UnsafeCell::new(0));
 
 /// Resolve the local human entry for this scope by its controller slot.
 /// Quickplay, Elite and Battle Arenas (since 0.2.10): only the local entry
-/// must qualify; peers count for slots and native AI (`online::online_bind`).
-unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, (&'static str, Reason)> {
+/// must qualify; peers count for slots and CPUs (`online::online_bind`).
+/// The flag says whether any fighter leads a partner with an AI of its own.
+unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<(Native, bool), (&'static str, Reason)> {
     if scope != Scope::Online1v1 {
         return pair_strict(scope, manager, mask).map_err(|gate| (gate, Reason::Binding));
     }
     let service = native::service(base()).ok_or(("service", Reason::Binding))?;
     let mut seats = [None; 8];
     let mut natives = [None; 8];
+    let mut partner = false;
     for index in 0..8 {
         let entry = fighter_entry(manager, index as i32);
         let Some(peer) = native::online_entry(base(), entry, service)? else { continue };
         let slot = peer.slot;
-        let n = if !peer.native_ai && mask == 1 << slot {
-            native::resolve(base(), peer.ctrl, peer.info, slot).ok().filter(|&n| native::single_human(n))
+        let native_ai = online::plays_itself(peer.ai);
+        partner |= peer.ai.partner;
+        let n = if !native_ai && mask == 1 << slot {
+            native::resolve(base(), peer.ctrl, peer.info, slot).ok().filter(|&n| native::leads_itself(n))
         } else {
             None
         };
-        seats[index] = Some(online::Seat { slot, native_ai: peer.native_ai, qualified: n.is_some() });
+        seats[index] = Some(online::Seat { slot, native_ai, qualified: n.is_some() });
         natives[index] = n;
     }
     match online::online_bind(mask, &seats) {
-        Ok(index) => natives[index].ok_or(("online_local_entry", Reason::Binding)),
+        Ok(index) => natives[index].map(|n| (n, partner)).ok_or(("online_local_entry", Reason::Binding)),
         Err(online::Refusal::NativeAi) => Err(("online_native_ai", Reason::NativeCpu)),
         Err(online::Refusal::Local) => Err(("online_local_not_human", Reason::Binding)),
         Err(online::Refusal::Slots) => Err(("online_pair_or_slot", Reason::Binding)),
@@ -58,14 +62,14 @@ unsafe fn pair(scope: Scope, manager: usize, mask: u8) -> Result<Native, (&'stat
 unsafe fn native_ai_present(manager: usize) -> bool {
     let Some(service) = native::service(base()) else { return true };
     (0..8).any(|index| match native::online_entry(base(), fighter_entry(manager, index), service) {
-        Ok(Some(peer)) => peer.native_ai,
+        Ok(Some(peer)) => online::plays_itself(peer.ai) || peer.ai.partner,
         Ok(None) => false,
         Err(_) => true,
     })
 }
 
 /// Every occupied Local Wireless entry must qualify as a loaded human.
-unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<Native, &'static str> {
+unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<(Native, bool), &'static str> {
     let mut slots = [None; 8];
     let mut natives = [None; 8];
     for index in 0..8 {
@@ -82,7 +86,7 @@ unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<Native, 
             return Err("online_slot_bounds");
         }
         let n = native::resolve(base(), ctrl, info, slot as u8)?;
-        if !native::single_human(n) {
+        if !native::leads_itself(n) {
             return Err("online_subfighter_ai");
         }
         slots[index] = Some(n.slot);
@@ -93,11 +97,11 @@ unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<Native, 
     if natives.iter().flatten().any(|peer| peer.service != n.service || peer.random != n.random) {
         return Err("online_pair_service");
     }
-    Ok(n)
+    Ok((n, natives.iter().flatten().any(|&peer| native::has_partner(peer))))
 }
 
 pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
-    let none = |gate, why| Seen { native: None, in_battle: false, can_think: false, gate, why, scope };
+    let none = |gate, why| Seen { native: None, in_battle: false, can_think: false, gate, why, scope, isolated: false };
     let current = manager().filter(|&m| !call_bool(&IS_RESULT_MODE, m));
     let scene = current.map(|m| (scope, m));
     if *SCENE.0.get() != scene {
@@ -122,12 +126,14 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
     if scope == Scope::Online1v1 && online::several_local(*MASK.0.get()) {
         return none("online_local_pads", Reason::LocalPads);
     }
-    let n = match pair(scope, manager, *MASK.0.get()) {
-        Ok(n) => n,
+    let (n, partner) = match pair(scope, manager, *MASK.0.get()) {
+        Ok(found) => found,
         Err((gate, why)) => return none(gate, why),
     };
     let ready_go = call_bool(&IS_READY_GO, manager);
-    if ready_go && (*LEASE.0.get()).is_none() {
+    let analysis = online::analysis(partner, native::stage_state(n.service).1);
+    let isolated = analysis == Some(Analysis::Native);
+    if ready_go && analysis == Some(Analysis::Leased) && (*LEASE.0.get()).is_none() {
         let (phase, d0, stage_id) = native::stage_state(n.service);
         // The first lease of a scene starts at phase 1 (as before). Online1v1
         // since 0.2.10: a dropped lease is retaken at most LEASE_RETAKES
@@ -159,7 +165,8 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
             }
         }
     }
-    let owned = (*LEASE.0.get()).as_ref().is_some_and(|lease| {
+    // The game's own analysis needs no lease: `ready` waits for its phase 2.
+    let owned = isolated || (*LEASE.0.get()).as_ref().is_some_and(|lease| {
         lease.service == n.service && lease.random == n.random && lease.progress == Stage::Ready
     });
     let ready = if owned { native::ready(n) } else { Err("online_analysis_not_owned") };
@@ -176,6 +183,7 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
             Reason::Analysis
         },
         scope,
+        isolated,
     }
 }
 

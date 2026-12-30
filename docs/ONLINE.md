@@ -34,9 +34,9 @@ for the rest of the match. In R537 (2026-12-21, seat2 Bridge stream frames
 162436–162566) a peer the game handed to a CPU stopped it about nine seconds
 after GO. Before 0.2.9 the limit was two entries.
 
-A native AI on any entry (an operation CPU flag in the controller, the
-fighter information or the service's slot byte, or a secondary AI) reports
-`native_cpu` (13). The human selector at `0x6b7b9c` still takes the human
+A CPU on any entry (an operation CPU flag in the controller, the fighter
+information or the service's slot byte) reports `native_cpu` (13). The game
+also hands our own fighter to a CPU after 30 seconds without input. The human selector at `0x6b7b9c` still takes the human
 branch for the local slot while its own slot byte is clear. However, the Ready
 lease's isolated manager call would hide or change the native AI's draws on
 this console only, and think warms analysis that the native AI reads. The
@@ -87,7 +87,26 @@ hook stores it with relaxed atomic stores; nothing waits on it.
 
 Controller slots are resolved to entries, never assumed to equal entry IDs.
 Native controller back-links, scripts, operation flags and slot mirrors are
-validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
+validated. A controller that follows a leader (`ctrl+0x60`) is refused.
+
+### Ice Climbers (after 0.2.12)
+
+Nana has her own controller and AI object on service slot 8 + n. The
+constructor `0x6b6f10` stores her leader's controller at `ctrl+0x60`, links her
+AI at the leader's `ai+0x980` (`0x6b7870`) and sets the service's d0
+(`0x6b78f8`), on every console. The game then runs the stage analysis and
+Nana's AI itself. Up to 0.2.12 the pilot read the link as a CPU and reported
+`native_cpu` for the whole match.
+
+With d0 set the pilot takes no lease (`online::analysis`), so the manager's
+draws stay the game's. Nana repeats the positions and buttons her leader's AI
+object recorded (`0x2f7c80`), and thinking records there too (`0x2dbbf0`). So
+the pilot thinks from a decision image of its own and puts back the whole AI
+object and the service's scalars (`+0xd0..+0x204`) after each call
+(`native::think_isolated`). It arms with Nana unlinked, because `0x6b8400`
+gives her the rank as well. A partner without d0 is not driven beside
+(`analysis`, 8). Other state that thinking reaches through the service's tables
+is not isolated; the test for it is equal fighters on both consoles.
 
 ## Local Wireless on 13.0.5
 

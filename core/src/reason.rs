@@ -33,9 +33,9 @@ pub enum Reason {
     /// Multiple distinct mappings observed in this online battle (0.2.9).
     /// The pilot cannot identify a unique local controller.
     LocalPads = 12,
-    /// Online (0.2.10): a native AI (a CPU the game handed a departed player's
-    /// fighter to, or a secondary AI) runs in this battle. Driving next to it
-    /// is not established as simulation-neutral, so the pilot stays off.
+    /// Online (0.2.10): the game itself plays a fighter of this battle, for
+    /// example one it took from a departed or inactive player (ours included).
+    /// Ice Climbers' partner does not count.
     NativeCpu = 13,
 }
 

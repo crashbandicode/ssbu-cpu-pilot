@@ -15,6 +15,7 @@ pub mod online;
 #[cfg(all(feature = "native", target_os = "switch"))]
 pub mod native;
 pub mod pad;
+pub mod partner;
 pub mod reason;
 pub mod session;
 pub mod settings;

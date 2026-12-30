@@ -134,8 +134,8 @@ pub fn battle_entry(scope: Scope, mask: u8, slots: &[Option<u8>; 8]) -> Option<u
 pub struct Seat {
     /// The controller slot (`ctrl+8`), below 8.
     pub slot: u8,
-    /// Any native AI on the entry: an operation CPU (the game hands a departed
-    /// player's fighter to one) or a secondary AI (`native::online_entry`).
+    /// The game plays the entry (`plays_itself`): it hands a departed or
+    /// inactive player's fighter to a CPU.
     pub native_ai: bool,
     /// The full local qualification (`native::resolve` and `leads_itself`).
     /// Only the local entry needs it.
@@ -155,9 +155,10 @@ pub struct EntryAi {
     pub partner: bool,
 }
 
-/// Whether the game, not a player, plays this entry.
+/// Whether the game, not a player, plays this entry. A partner's own AI does
+/// not make her leader's entry a CPU.
 pub const fn plays_itself(ai: EntryAi) -> bool {
-    ai.operation_cpu || ai.follower || ai.partner
+    ai.operation_cpu || ai.follower
 }
 
 /// Who runs the stage analysis the AI needs in an online battle.
@@ -171,8 +172,13 @@ pub enum Analysis {
 
 /// `d0` is the game's own mark that an AI plays in this battle.
 pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
-    let _ = (partner, d0);
-    Some(Analysis::Leased)
+    if d0 & 1 != 0 {
+        Some(Analysis::Native)
+    } else if partner {
+        None
+    } else {
+        Some(Analysis::Leased)
+    }
 }
 
 /// Why an online battle binding was refused.
@@ -180,8 +186,8 @@ pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
 pub enum Refusal {
     /// No single local slot, no entry on it, a duplicate slot or a bad count.
     Slots,
-    /// A native AI runs in this battle. The analysis lease would hide or change
-    /// its draws, and think warms analysis it reads, so nothing is driven.
+    /// The game plays an entry of this battle itself. That fighter, ours
+    /// included, is no longer a player's, so nothing is driven.
     NativeAi,
     /// The local entry is no live, loaded human with a single AI (for example
     /// eliminated, or handed to a CPU).
@@ -721,7 +727,7 @@ mod tests {
         let mut seats = four_humans();
         seats[3] = Some(Seat { slot: 3, native_ai: true, qualified: false });
         assert_eq!(online_bind(1, &seats), Err(Refusal::NativeAi));
-        // A peer's secondary AI (a subfighter) is native AI as well.
+        // The same for a peer on another slot.
         let mut seats = four_humans();
         seats[1] = Some(Seat { slot: 1, native_ai: true, qualified: true });
         assert_eq!(online_bind(1, &seats), Err(Refusal::NativeAi));

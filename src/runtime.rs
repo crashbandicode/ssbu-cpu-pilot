@@ -16,7 +16,7 @@ use skyline::nn;
 use ssbu_cpu_pilot_core::combo::{self, Combo};
 use ssbu_cpu_pilot_core::deluxe::{self, DeluxeOverlayStateV1};
 use ssbu_cpu_pilot_core::hud;
-use ssbu_cpu_pilot_core::native::{self, Native, Stream};
+use ssbu_cpu_pilot_core::native::{self, Isolation, Native, Stream};
 use ssbu_cpu_pilot_core::online::{self as scopes, Route, Scope};
 use ssbu_cpu_pilot_core::pad::{self, MappedInputs};
 use ssbu_cpu_pilot_core::reason::{self, Reason};
@@ -146,6 +146,9 @@ struct Pilot {
     armed_scope: Scope,
     old_rank: i32,
     stream: Stream,
+    /// `armed` thinks from `isolation`; the game's AI object stays its own.
+    isolated: bool,
+    isolation: Isolation,
     /// The 13.0.5 level ladder, checked at boot.
     ranks: [u8; 9],
 }
@@ -159,6 +162,8 @@ static PILOT: Owned<Pilot> = Owned(UnsafeCell::new(Pilot {
     armed_scope: Scope::Unsupported,
     old_rank: 0,
     stream: [0; 20],
+    isolated: false,
+    isolation: Isolation::new(),
     ranks: [0; 9],
 }));
 
@@ -210,6 +215,8 @@ struct Seen {
     /// What is in the way when `can_think` is false.
     why: Reason,
     scope: Scope,
+    /// The game thinks for a partner in this battle (`Analysis::Native`).
+    isolated: bool,
 }
 
 /// P1 as in Training (`Route::LocalP1`): FighterEntry 0 on controller slot 0.
@@ -221,6 +228,7 @@ unsafe fn observe(scope: Scope) -> Seen {
         gate,
         why,
         scope,
+        isolated: false,
     };
     let Some(manager) = manager() else {
         return none("no_manager", Reason::NoBattle);
@@ -249,6 +257,7 @@ unsafe fn observe(scope: Scope) -> Seen {
         gate: if !ready_go { "not_ready_go" } else { ready.err().unwrap_or("ready") },
         why: if ready_go { Reason::AiNotReady } else { Reason::NotReadyGo },
         scope,
+        isolated: false,
     }
 }
 
@@ -291,7 +300,9 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
     // The armed objects only in the scope they were armed in: a found match
     // tears the waiting practice down, and its battle arms afresh.
     let same = match (p.armed, seen.native) {
-        (Some(a), Some(n)) => a.ctrl == n.ctrl && a.ai == n.ai && scopes::same_scene(p.armed_scope, seen.scope),
+        (Some(a), Some(n)) => {
+            a.ctrl == n.ctrl && a.ai == n.ai && p.isolated == seen.isolated && scopes::same_scene(p.armed_scope, seen.scope)
+        }
         (Some(_), None) => false,
         (None, _) => true,
     };
@@ -320,7 +331,11 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
     let Some((n, level)) = driving else {
         return;
     };
-    let input = native::think(base(), n, &mut p.stream);
+    let input = if p.isolated {
+        native::think_isolated(base(), n, &mut p.stream, &mut p.isolation)
+    } else {
+        native::think(base(), n, &mut p.stream)
+    };
     *out = input;
     let packed = pad::pack(input);
     LAST_INPUT.store(packed, Ordering::Release);
@@ -338,7 +353,12 @@ unsafe fn arm(p: &mut Pilot, seen: &Seen, level: u8) -> bool {
         return false;
     };
     let rank = p.ranks[usize::from(settings::clamp_level(level) - 1)];
-    let (old, stream) = native::arm(base(), n, rank);
+    let (old, stream) = if seen.isolated {
+        (native::rank(n), native::arm_isolated(base(), n, rank, &mut p.isolation))
+    } else {
+        native::arm(base(), n, rank)
+    };
+    p.isolated = seen.isolated;
     p.armed = Some(n);
     p.armed_scope = seen.scope;
     p.old_rank = old;
@@ -361,7 +381,7 @@ unsafe fn release(p: &mut Pilot, seen: &Seen) {
     if !scene {
         diag_event(format_args!("handover from={:?} to={:?}", p.armed_scope, seen.scope));
     }
-    let restored = scene && seen.native.is_some_and(|n| n == armed);
+    let restored = scene && !p.isolated && seen.native.is_some_and(|n| n == armed);
     if restored {
         native::release(base(), armed, p.old_rank);
     }

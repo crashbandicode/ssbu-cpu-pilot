@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The CPU now drives your fighter in online and Local Wireless matches with Ice Climbers, on either side. Before, the pilot took Nana's own computer control for a CPU player and stood still until the game ended the match for inactivity.
+- While Nana's AI runs, the pilot keeps its own decisions out of the game's AI data, so that Nana acts the same on every console.
+
 ## v0.2.12
 
 - The pilot now plays in Local Wireless rooms of up to eight fighters. Before, it only played Local Wireless matches of two. Each console drives only its own fighter.
