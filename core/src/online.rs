@@ -137,9 +137,42 @@ pub struct Seat {
     /// Any native AI on the entry: an operation CPU (the game hands a departed
     /// player's fighter to one) or a secondary AI (`native::online_entry`).
     pub native_ai: bool,
-    /// The full local qualification (`native::resolve` and `single_human`).
+    /// The full local qualification (`native::resolve` and `leads_itself`).
     /// Only the local entry needs it.
     pub qualified: bool,
+}
+
+/// The AI marks of one entry's controller, as `native::online_entry` read them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EntryAi {
+    /// An operation CPU: the flag of the controller, of the fighter
+    /// information or of the service's slot.
+    pub operation_cpu: bool,
+    /// The controller itself follows a leader (`ctrl+0x60`).
+    pub follower: bool,
+    /// The entry's AI leads a partner with an AI of its own (`ai+0x980`):
+    /// Popo leads Nana. The player still plays the entry.
+    pub partner: bool,
+}
+
+/// Whether the game, not a player, plays this entry.
+pub const fn plays_itself(ai: EntryAi) -> bool {
+    ai.operation_cpu || ai.follower || ai.partner
+}
+
+/// Who runs the stage analysis the AI needs in an online battle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Analysis {
+    /// Only humans: the game skips it, so the pilot leases it (`Stage`).
+    Leased,
+    /// The game runs it on every console, because a partner's AI needs it.
+    Native,
+}
+
+/// `d0` is the game's own mark that an AI plays in this battle.
+pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
+    let _ = (partner, d0);
+    Some(Analysis::Leased)
 }
 
 /// Why an online battle binding was refused.
@@ -695,6 +728,55 @@ mod tests {
         // Once that entry is gone, the binding holds again.
         seats[1] = None;
         assert_eq!(online_bind(1, &seats), Ok(0));
+    }
+
+    const POPO: EntryAi = EntryAi { operation_cpu: false, follower: false, partner: true };
+
+    fn seat(slot: u8, ai: EntryAi) -> Option<Seat> {
+        Some(Seat { slot, native_ai: plays_itself(ai), qualified: true })
+    }
+
+    #[test]
+    fn ice_climbers_on_either_side_keep_the_binding() {
+        // SSC 2de72f4 against OpenSmash 0.6.5, run2 (2026-12-30): entry 0 Ice
+        // Climbers, entry 1 Cloud. Both pilots read native_cpu from the load on.
+        let mut seats = [None; 8];
+        seats[0] = seat(0, POPO);
+        seats[1] = seat(1, EntryAi::default());
+        assert_eq!(online_bind(1 << 0, &seats), Ok(0), "our own Ice Climbers");
+        assert_eq!(online_bind(1 << 1, &seats), Ok(1), "the other player's Ice Climbers");
+        seats[1] = seat(1, POPO);
+        assert_eq!(online_bind(1 << 1, &seats), Ok(1), "both");
+    }
+
+    #[test]
+    fn an_entry_the_game_plays_is_never_bound() {
+        // The same battle after the game's inactivity takeover, and a peer
+        // handed to a CPU: with or without a partner.
+        for partner in [false, true] {
+            for (operation_cpu, follower) in [(true, false), (false, true), (true, true)] {
+                let cpu = EntryAi { operation_cpu, follower, partner };
+                assert!(plays_itself(cpu));
+                let mut seats = [None; 8];
+                seats[0] = seat(0, cpu);
+                seats[1] = seat(1, EntryAi::default());
+                assert_eq!(online_bind(1 << 0, &seats), Err(Refusal::NativeAi));
+                assert_eq!(online_bind(1 << 1, &seats), Err(Refusal::NativeAi));
+            }
+        }
+        assert!(!plays_itself(EntryAi::default()));
+    }
+
+    #[test]
+    fn the_game_runs_the_analysis_itself_beside_a_partner() {
+        // Only humans: leased, as before.
+        assert_eq!(analysis(false, 0), Some(Analysis::Leased));
+        // A partner sets d0 on every console. A lease would hide her draws.
+        assert_eq!(analysis(true, 1), Some(Analysis::Native));
+        // d0 stays set when her player leaves a match of three or four.
+        assert_eq!(analysis(false, 1), Some(Analysis::Native));
+        // A partner the game has not announced: neither is safe.
+        assert_eq!(analysis(true, 0), None);
     }
 
     #[test]
