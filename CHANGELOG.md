@@ -3,11 +3,10 @@
 ## v0.2.13
 
 - Ice Climbers in an online or Local Wireless match no longer stop the pilot, whoever plays them. Before, your fighter stood still until the game ended the match for inactivity.
-- The pilot also plays when your player number changes from one online battle to the next, for example P1 in Quickplay and then P2 in an arena. Before, it could stand still in the second battle.
-- A long row of arena battles can no longer stop the pilot.
+- The pilot also plays when a battle ended because the connection was lost and your player number is different in the next one, for example P1 in Quickplay and then P2 in an arena. Before, it could stand still in the second battle.
 - With several controllers paired, the pilot plays the fighter the network gives you. Two players on one console are still not played online.
 - If one of its hooks could not be installed, the pilot now stays off in online matches.
-- Tested in the Eden emulator in Quickplay with Ice Climbers. Not tested: Local Wireless with Ice Climbers, Ice Climbers on both sides, and a Switch. <!-- OPEN: arena after Quickplay with the final build -->
+- Tested in the Eden emulator: Quickplay with Ice Climbers, arenas with several battles, and an arena after a Quickplay battle that lost its connection. Not tested: Local Wireless with Ice Climbers, Ice Climbers on both sides, and a Switch. <!-- OPEN: short pair with the final build; Switch -->
 
 ## v0.2.12
 
