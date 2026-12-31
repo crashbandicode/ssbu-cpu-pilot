@@ -6,7 +6,7 @@
 - The pilot also plays when a battle ended because the connection was lost and your player number is different in the next one, for example P1 in Quickplay and then P2 in an arena. Before, it could stand still in the second battle.
 - With several controllers paired, the pilot plays the fighter the network gives you. Two players on one console are still not played online.
 - If one of its hooks could not be installed, the pilot now stays off in online matches.
-- Tested in the Eden emulator: Quickplay with Ice Climbers, arenas with several battles, and an arena after a Quickplay battle that lost its connection. Not tested: Local Wireless with Ice Climbers, Ice Climbers on both sides, and a Switch. <!-- OPEN: short pair with the final build; Switch -->
+- Tested in the Eden emulator: Quickplay with Ice Climbers, arenas with several battles, and an arena after a Quickplay battle that lost its connection. Tested on a Nintendo Switch in three Local Wireless matches of two against Eden, without Ice Climbers. Not tested: Ice Climbers on a Switch, in Local Wireless or on both sides.
 
 ## v0.2.12
 
