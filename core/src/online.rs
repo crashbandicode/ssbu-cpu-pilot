@@ -314,9 +314,11 @@ impl Pads {
     }
 }
 
-/// Whether a call may drive, given `Pads::note` for it.
-pub const fn may_drive(_first: bool) -> bool {
-    true
+/// Whether a call may drive, given `Pads::note` for it. The call that shows a
+/// slot for the first time never does: a second local player's slot follows
+/// later in the same frame.
+pub const fn may_drive(first: bool) -> bool {
+    !first
 }
 
 /// After such a pause: another battle, not a stall inside one. The game keeps

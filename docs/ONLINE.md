@@ -65,7 +65,9 @@ console. The network producer maps only the slots the session gave this console
 network's slot decides as soon as the network asked once (`online::Pads`), and
 the bulk mapping is left alone from then on, so several assigned pads and one
 player are driven. In Eden both callers mapped the same slot; several assigned
-pads were only tested on the host.
+pads were only tested on the host. The call that first shows a slot, at GO and
+after such a pause, is never driven (`online::may_drive`): the network asks for
+a second local player's slot later in the same frame.
 
 In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
 (12) when CPU control is requested and the network asked for more than one
