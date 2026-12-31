@@ -48,6 +48,31 @@ pub const fn same_scene(armed_in: Scope, now: Scope) -> bool {
     armed_in as u8 == now as u8
 }
 
+/// Whether the network mapping may run after site installation and, on a
+/// translated client, observation of the two callbacks.
+pub const fn network_ready(installed: bool, translated: bool, confirmed: bool) -> bool {
+    installed && (!translated || confirmed)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Native {
+    pub ctrl: usize,
+    pub ai: usize,
+    pub service: usize,
+    pub random: usize,
+    pub slot: u8,
+}
+
+impl Native {
+    /// Identity check between the armed frame and this frame, in one scope.
+    pub fn same_binding(self, other: Self, scope: Scope) -> bool {
+        match scope {
+            Scope::Online1v1 | Scope::LocalWireless => self == other,
+            _ => self.ctrl == other.ctrl && self.ai == other.ai,
+        }
+    }
+}
+
 /// Quickplay's mode word (`0x53050f0`).
 pub const QUICKPLAY_MODE: u32 = 0x0701_0101;
 /// Elite Smash: the game promotes the Quickplay mode word to this value.
@@ -181,6 +206,21 @@ pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
     }
 }
 
+/// A previous lease cannot authorize a frame that no longer qualifies.
+pub const fn analysis_owned(current: Option<Analysis>, ready_lease: bool) -> bool {
+    match current {
+        Some(Analysis::Native) => true,
+        Some(Analysis::Leased) => ready_lease,
+        None => false,
+    }
+}
+
+/// set_rank also writes through a newly linked partner. Never carry a rank
+/// restoration into the game's own analysis.
+pub const fn restore_rank(armed_isolated: bool, now_isolated: bool) -> bool {
+    !armed_isolated && !now_isolated
+}
+
 /// Why an online battle binding was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -272,6 +312,13 @@ impl Pads {
     pub const fn counts(self, station: bool) -> bool {
         station || self.station == 0
     }
+}
+
+/// Whether a call may drive, given `Pads::note` for it. The call that shows a
+/// slot for the first time never does: a second local player's slot follows
+/// later in the same frame.
+pub const fn may_drive(first: bool) -> bool {
+    !first
 }
 
 /// After such a pause: another battle, not a stall inside one. The game keeps
@@ -702,8 +749,8 @@ mod tests {
     fn a_new_battle_forgets_the_slot_of_the_last_one() {
         // The XPS seat, 2026-12-30: P1 on slot 0 in a Quickplay match, then P2
         // on slot 1 in an arena (pilot-online/ARENA.md, local_pads for the
-        // whole fight). Two arenas in our own lobby show the same: slot 1 as
-        // the guest, then slot 0 as the host, on the same fighter manager.
+        // whole fight). The first match had ended with the connection, without
+        // a results screen, on the same fighter manager. Both directions.
         let seats = [human(0), human(1), None, None, None, None, None, None];
         for (before, now) in [(0, 1), (1, 0)] {
             let mut pads = Pads::new();
@@ -773,6 +820,33 @@ mod tests {
         pads.note(true, 3);
         assert!(several_local(pads.own()));
         assert_eq!(online_bind(pads.own(), &four_humans()), Err(Refusal::Slots));
+    }
+
+    /// One frame of the network's calls: the slots that are driven.
+    fn driven(pads: &mut Pads, slots: &[u8]) -> Vec<u8> {
+        let call = |&slot: &u8| {
+            let first = pads.note(true, slot);
+            online_bind(pads.own(), &four_humans()).is_ok() && may_drive(first)
+        };
+        slots.iter().copied().filter(call).collect()
+    }
+
+    #[test]
+    fn a_second_local_player_is_counted_before_the_first_is_driven() {
+        // Beside Ice Climbers the game runs the analysis, so no lease delays
+        // the first call. The network asks for one slot after the other in a
+        // frame: at GO, and again after a stall of more than a second.
+        let mut pads = Pads::new();
+        for start in ["GO", "stall"] {
+            for frame in 0..3 {
+                assert!(driven(&mut pads, &[0, 2]).is_empty(), "{start}, frame {frame}");
+            }
+            pads.after_pause();
+        }
+        // One local player waits for a single frame.
+        let mut one = Pads::new();
+        assert!(driven(&mut one, &[2]).is_empty());
+        assert_eq!(driven(&mut one, &[2]), [2]);
     }
 
     #[test]
@@ -908,6 +982,54 @@ mod tests {
         assert_eq!(analysis(false, 1), Some(Analysis::Native));
         // A partner the game has not announced: neither is safe.
         assert_eq!(analysis(true, 0), None);
+    }
+
+    #[test]
+    fn online_needs_both_manager_sites_and_the_mode_guard() {
+        for mode_ok in [true, false] {
+            for begin in [true, false] {
+                for end in [true, false] {
+                    let installed = mode_ok && begin && end;
+                    assert_eq!(network_ready(installed, false, false), installed, "native branch");
+                    assert_eq!(network_ready(installed, true, true), installed, "translated branch");
+                    assert!(!network_ready(installed, true, false));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_ready_lease_does_not_authorize_an_unannounced_partner() {
+        assert!(analysis_owned(analysis(false, 0), true));
+        assert!(!analysis_owned(analysis(false, 0), false));
+        assert!(analysis_owned(analysis(true, 1), false));
+        assert!(!analysis_owned(analysis(true, 0), true));
+    }
+
+    #[test]
+    fn a_rank_restore_must_not_follow_a_new_partner_link() {
+        assert!(restore_rank(false, false));
+        assert!(!restore_rank(false, true));
+        assert!(!restore_rank(true, true));
+        assert!(!restore_rank(true, false));
+    }
+
+    #[test]
+    fn an_isolated_decision_never_reuses_an_old_service_or_random_stream() {
+        let armed = Native { ctrl: 8, ai: 16, service: 24, random: 32, slot: 0 };
+        for scope in [Scope::LocalWireless, Scope::Online1v1] {
+            for current in [Native { service: 48, ..armed }, Native { random: 56, ..armed }, Native { slot: 1, ..armed }] {
+                let mut session = Session::new();
+                let f = |now| frame(scope, scope, armed.same_binding(now, scope), true).0;
+                assert_eq!(session.step(f(armed)), Action::Arm(3));
+                assert_eq!(session.step(f(current)), Action::Release);
+                assert_eq!(session.step(f(current)), Action::Arm(3));
+            }
+        }
+        for scope in [Scope::Offline, Scope::WaitingPractice] {
+            assert!(armed.same_binding(Native { service: 48, ..armed }, scope));
+            assert!(!armed.same_binding(Native { ai: 56, ..armed }, scope));
+        }
     }
 
     #[test]

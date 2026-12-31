@@ -8,6 +8,7 @@
 //! AI random stream (stream 4, `ai`), and the shared stream is put back
 //! before returning, so the AI's draws never reach the checked stream.
 use crate::online::EntryAi;
+pub use crate::online::Native;
 use crate::pad::{self, MappedInputs};
 use crate::partner::{AiImage, AI_SIZE, KEEP, PARTNER};
 use crate::reason::Reason;
@@ -33,15 +34,6 @@ pub mod offsets {
 
 /// The AI stream is 20 bytes.
 pub type Stream = [u8; 20];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Native {
-    pub ctrl: usize,
-    pub ai: usize,
-    pub service: usize,
-    pub random: usize,
-    pub slot: u8,
-}
 
 #[inline]
 unsafe fn read<T: Copy>(address: usize) -> T {

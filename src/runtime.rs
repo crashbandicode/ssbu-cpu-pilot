@@ -87,6 +87,7 @@ static FIM_PRODUCER_FRAME: AtomicUsize = AtomicUsize::new(0);
 static LW_CONTROL_SLOT: AtomicU8 = AtomicU8::new(0);
 static LW_CONTROL_ADMITTED: AtomicU64 = AtomicU64::new(0);
 static LW_CONTROL_INPUT: AtomicU64 = AtomicU64::new(0);
+static NETWORK_SITES_OK: AtomicBool = AtomicBool::new(false);
 static LW_SITE_OK: AtomicBool = AtomicBool::new(false);
 // 0 = no refusal, 1 = pending, 2 = logged by the existing writer thread.
 static LW_CALLER_NOTICE: AtomicU8 = AtomicU8::new(0);
@@ -301,7 +302,7 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
     // tears the waiting practice down, and its battle arms afresh.
     let same = match (p.armed, seen.native) {
         (Some(a), Some(n)) => {
-            a.ctrl == n.ctrl && a.ai == n.ai && p.isolated == seen.isolated && scopes::same_scene(p.armed_scope, seen.scope)
+            a.same_binding(n, seen.scope) && p.isolated == seen.isolated && scopes::same_scene(p.armed_scope, seen.scope)
         }
         (Some(_), None) => false,
         (None, _) => true,
@@ -381,7 +382,7 @@ unsafe fn release(p: &mut Pilot, seen: &Seen) {
     if !scene {
         diag_event(format_args!("handover from={:?} to={:?}", p.armed_scope, seen.scope));
     }
-    let restored = scene && !p.isolated && seen.native.is_some_and(|n| n == armed);
+    let restored = scene && scopes::restore_rank(p.isolated, seen.isolated) && seen.native.is_some_and(|n| n == armed);
     if restored {
         native::release(base(), armed, p.old_rank);
     }
@@ -423,7 +424,11 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     }
     let scope = native::scope(base());
     if matches!(scope, Scope::LocalWireless | Scope::Online1v1)
-        && FIM_OBSERVATION.load(Ordering::Acquire) != 0 && !online_hooks::confirmed()
+        && !scopes::network_ready(
+            NETWORK_SITES_OK.load(Ordering::Acquire),
+            FIM_OBSERVATION.load(Ordering::Acquire) != 0,
+            online_hooks::confirmed(),
+        )
     {
         note(Reason::Unconfirmed);
         return;
@@ -1232,8 +1237,9 @@ pub fn main() {
         let _ = write!(report, " site={} guard=mismatch online=off", model::MODE_GLOBALS.name);
     }
     let network_hooks = unsafe { online_hooks::install(&mut report, matches!(result, "installed" | "awaiting_callbacks") && mode_ok) };
+    NETWORK_SITES_OK.store(network_hooks && mode_ok, Ordering::Release);
     let producer_ok = unsafe { site_usable(&model::LW_PRODUCER) };
-    LW_SITE_OK.store(network_hooks && mode_ok && producer_ok, Ordering::Release);
+    LW_SITE_OK.store(producer_ok, Ordering::Release);
     if !producer_ok {
         let _ = write!(report, " site=lw_producer guard=mismatch local_wireless=off");
     }

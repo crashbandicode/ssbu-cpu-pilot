@@ -45,17 +45,19 @@ retakes the lease after READY-GO at most `LEASE_RETAKES` (4) times per scene,
 and only when no native AI remains and d0 is clear: phase 1 starts a bounded
 attempt, phase 2 resumes Ready.
 
-The game keeps the mode, the melee byte and the fighter manager from one
-online battle to the next, when no waiting practice lies between: a second
-match in an arena, or an arena after Quickplay. Up to 0.2.12 the pilot counted
-the mapped slots of all these battles together. A player on slot 0 in one
-battle and on slot 1 in the next therefore read `local_pads` for the whole
-second fight (an OpenSmash arena on 2026-12-30, reproduced in our own lobby).
-Its lease retakes ran on as well, so by the code a sixth battle in a row could
-stay on `analysis`. Since 0.2.13 the slots are counted afresh once no mapping came
-for a second. The lease and its retakes start afresh when the battle after such
+The game keeps one fighter manager for the whole process, and an online battle
+leaves its mode in place until the next scene. Up to 0.2.12 the pilot counted
+the mapped slots until the mode or the manager changed, or a results screen was
+seen. A battle that the connection ended has no results screen. After such a
+Quickplay match on slot 0 and an arena on slot 1, both slots were still
+counted, which reads `local_pads` for the whole second fight. This is the likely
+cause of the OpenSmash arena of 2026-12-30, whose log names no slots. After a
+normal results screen 0.2.12 did start afresh. The lease retakes had the same
+lifetime. Since 0.2.13 the slots are counted afresh once no mapping came for a
+second. The lease and its retakes start afresh when the battle after such
 a pause is before GO or at phase 1 (`online::new_battle`), so a network stall
 inside a fight keeps them.
+[Eden results](EDEN-RESULTS.md#player-number-changes-and-ice-climbers-2026-12-30-code-75d00be2)
 
 The mapper has two callers. The bulk caller maps every assigned pad of the
 console. The network producer maps only the slots the session gave this console
@@ -63,7 +65,9 @@ console. The network producer maps only the slots the session gave this console
 network's slot decides as soon as the network asked once (`online::Pads`), and
 the bulk mapping is left alone from then on, so several assigned pads and one
 player are driven. In Eden both callers mapped the same slot; several assigned
-pads were only tested on the host.
+pads were only tested on the host. The call that first shows a slot, at GO and
+after such a pause, is never driven (`online::may_drive`): the network asks for
+a second local player's slot later in the same frame.
 
 In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
 (12) when CPU control is requested and the network asked for more than one

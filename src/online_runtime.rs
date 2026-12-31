@@ -144,7 +144,8 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope, station: bool) -> Seen {
         Route::Online => {}
         Route::Skip | Route::Off => return none("unsupported_scope", Reason::UnsupportedScope),
     }
-    if (*PADS.0.get()).note(station, slot) {
+    let first = (*PADS.0.get()).note(station, slot);
+    if first {
         diag_event(format_args!("mapped slot={slot} network={station}"));
     }
     let own = (*PADS.0.get()).own();
@@ -197,14 +198,16 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope, station: bool) -> Seen {
         }
     }
     // The game's own analysis needs no lease: `ready` waits for its phase 2.
-    let owned = isolated || (*LEASE.0.get()).as_ref().is_some_and(|lease| {
+    let ready_lease = (*LEASE.0.get()).as_ref().is_some_and(|lease| {
         lease.service == n.service && lease.random == n.random && lease.progress == Stage::Ready
     });
+    let owned = online::analysis_owned(analysis, ready_lease);
     let ready = if owned { native::ready(n) } else { Err("online_analysis_not_owned") };
     Seen {
-        native: Some(n),
+        // A partner without d0 is not ours to touch, even to restore a previous rank.
+        native: analysis.map(|_| n),
         in_battle: true,
-        can_think: ready_go && ready.is_ok(),
+        can_think: ready_go && ready.is_ok() && online::may_drive(first),
         gate: if !ready_go { "not_ready_go" } else { ready.err().unwrap_or("online_ready") },
         why: if !ready_go {
             Reason::NotReadyGo
@@ -255,7 +258,7 @@ pub(super) unsafe extern "C" fn begin(ctx: &mut InlineCtx) {
     // Pending initialization, unlike Ready isolation, needs a live local pair.
     if lease.progress != Stage::Ready {
         if online::local_slot((*PADS.0.get()).own()) != Some(lease.slot)
-            || pair(lease.scope, lease.manager, 1 << lease.slot).is_err()
+            || !matches!(pair(lease.scope, lease.manager, 1 << lease.slot), Ok((_, false)))
         {
             lease.progress = Stage::Stopped;
             return;
