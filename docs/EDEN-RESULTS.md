@@ -606,3 +606,34 @@ every two seconds.
 reads, probably left from the waiting practice. The place, damage and status of Nana were not
 logged. Not tested: Local Wireless with Ice Climbers, three or four fighters,
 Ice Climbers on both sides, a Switch, and OpenSmash.
+
+## Player number changes and Ice Climbers (2026-12-30, code 75d00be2)
+
+Two muted Eden seats on one host, one boot each, in our own private lobby with
+Smash Switch Connect 2de72f4. Both sides at level 3, release NRO
+`9fc82cdb0b3f94e69a7e13c3b10b0d82dff5363922f8ba24a0e6c37524c77720`. The state
+and slot of the pilot were read about every six frames. Frames are from the
+first driven read to the end of the fight. The rest of each fight read
+`ai_not_ready`, at most 79 frames at a time.
+
+| Match, in this order | Seat A: slot, frames driven | Seat B: slot, frames driven | Equal states |
+| --- | --- | --- | --- |
+| Quickplay, A Ice Climbers, B King K. Rool | 0, 6,971 of 7,212 | 1, 6,925 of 7,205 | 7,524 |
+| Arena, match 1 | 1, 8,778 of 9,009 | 0, 8,828 of 9,018 | 9,414 |
+| Same arena, match 3 | 1, 8,800 of 9,040 | 0, 8,744 of 9,047 | 9,422 |
+| Quickplay, connection ended after about 20 s | 0, 1,828 of 1,858 | 1, 1,214 of 1,254 | not compared |
+| New arena | 1, 8,674 of 9,034 | 0, 8,757 of 9,040 | 10,097 with sudden death |
+| Its sudden death | 1, 515 of 515 | 0, 515 of 515 | in the row above |
+
+No state differed between the seats. `local_pads` never appeared. Match 2 of the
+first arena ended normally on both seats, but its pilot reads were overwritten:
+no claim is made for it. The desync detector ended every other completed match, and that one,
+at the same frame on both seats with no fault. After the
+Quickplay match that lost its connection, seat A still held slot 0 and the
+same scene until the next arena loaded on slot 1. After the connection ended,
+seat A read `native_cpu` for 1,863 frames: the game played the missing player,
+so the pilot stood down until the match closed.
+
+Not tested: an official or OpenSmash server, a Switch, 0.2.12 in the same
+order, Local Wireless with Ice Climbers, Ice Climbers on both sides, more than
+two fighters.

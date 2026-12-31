@@ -742,8 +742,8 @@ mod tests {
     fn a_new_battle_forgets_the_slot_of_the_last_one() {
         // The XPS seat, 2026-12-30: P1 on slot 0 in a Quickplay match, then P2
         // on slot 1 in an arena (pilot-online/ARENA.md, local_pads for the
-        // whole fight). Two arenas in our own lobby show the same: slot 1 as
-        // the guest, then slot 0 as the host, on the same fighter manager.
+        // whole fight). The first match had ended with the connection, without
+        // a results screen, on the same fighter manager. Both directions.
         let seats = [human(0), human(1), None, None, None, None, None, None];
         for (before, now) in [(0, 1), (1, 0)] {
             let mut pads = Pads::new();
