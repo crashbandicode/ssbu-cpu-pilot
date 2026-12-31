@@ -1239,7 +1239,7 @@ pub fn main() {
     let network_hooks = unsafe { online_hooks::install(&mut report, matches!(result, "installed" | "awaiting_callbacks") && mode_ok) };
     NETWORK_SITES_OK.store(network_hooks && mode_ok, Ordering::Release);
     let producer_ok = unsafe { site_usable(&model::LW_PRODUCER) };
-    LW_SITE_OK.store(network_hooks && mode_ok && producer_ok, Ordering::Release);
+    LW_SITE_OK.store(producer_ok, Ordering::Release);
     if !producer_ok {
         let _ = write!(report, " site=lw_producer guard=mismatch local_wireless=off");
     }

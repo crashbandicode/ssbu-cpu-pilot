@@ -50,8 +50,8 @@ pub const fn same_scene(armed_in: Scope, now: Scope) -> bool {
 
 /// Whether the network mapping may run after site installation and, on a
 /// translated client, observation of the two callbacks.
-pub const fn network_ready(_installed: bool, translated: bool, confirmed: bool) -> bool {
-    !translated || confirmed
+pub const fn network_ready(installed: bool, translated: bool, confirmed: bool) -> bool {
+    installed && (!translated || confirmed)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,8 +65,11 @@ pub struct Native {
 
 impl Native {
     /// Identity check between the armed frame and this frame, in one scope.
-    pub fn same_binding(self, other: Self, _scope: Scope) -> bool {
-        self.ctrl == other.ctrl && self.ai == other.ai
+    pub fn same_binding(self, other: Self, scope: Scope) -> bool {
+        match scope {
+            Scope::Online1v1 | Scope::LocalWireless => self == other,
+            _ => self.ctrl == other.ctrl && self.ai == other.ai,
+        }
     }
 }
 
@@ -203,12 +206,19 @@ pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
     }
 }
 
-pub fn analysis_owned(current: Option<Analysis>, ready_lease: bool) -> bool {
-    current == Some(Analysis::Native) || ready_lease
+/// A previous lease cannot authorize a frame that no longer qualifies.
+pub const fn analysis_owned(current: Option<Analysis>, ready_lease: bool) -> bool {
+    match current {
+        Some(Analysis::Native) => true,
+        Some(Analysis::Leased) => ready_lease,
+        None => false,
+    }
 }
 
-pub const fn restore_rank(armed_isolated: bool, _now_isolated: bool) -> bool {
-    !armed_isolated
+/// set_rank also writes through a newly linked partner. Never carry a rank
+/// restoration into the game's own analysis.
+pub const fn restore_rank(armed_isolated: bool, now_isolated: bool) -> bool {
+    !armed_isolated && !now_isolated
 }
 
 /// Why an online battle binding was refused.
@@ -981,6 +991,10 @@ mod tests {
                 assert_eq!(session.step(f(current)), Action::Release);
                 assert_eq!(session.step(f(current)), Action::Arm(3));
             }
+        }
+        for scope in [Scope::Offline, Scope::WaitingPractice] {
+            assert!(armed.same_binding(Native { service: 48, ..armed }, scope));
+            assert!(!armed.same_binding(Native { ai: 56, ..armed }, scope));
         }
     }
 
