@@ -588,7 +588,7 @@ after each match. [Match results and gameplay clip](ONLINE.md#local-wireless-on-
 
 0.2.10 (`ce24756`, NRO sha256 `15ff8946…6480`) ran on the same PC seat in run R549 (2026-12-21, 08:30–09:29Z, public Quickplay, rollback off). Ten matches paired: eight against one opponent and two with three players. All ten reached GO and ended on a normal Results screen. The pilot read `armed_level=3 reason=driving` in every match. The inactivity fallback never had to press a button. No other player's fighter turned into a computer player in these matches, so the `native_cpu` stand-down was not exercised live. Its cases are covered by host tests. In run R544 the seat also armed for the next match after Results, both when it accepted the rematch prompt and when it declined it.
 
-## Ice Climbers in Quickplay (2026-12-30, unreleased, code 56a81c45)
+## Ice Climbers in Quickplay (2026-12-30, 0.2.13 development, code 56a81c45)
 
 Two muted Eden seats on one host, Quickplay in our own private lobby with Smash
 Switch Connect 2de72f4, time rule 2:00, items on, both sides driven at level 3.

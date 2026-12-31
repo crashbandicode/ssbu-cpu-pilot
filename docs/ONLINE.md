@@ -99,7 +99,7 @@ Controller slots are resolved to entries, never assumed to equal entry IDs.
 Native controller back-links, scripts, operation flags and slot mirrors are
 validated. A controller that follows a leader (`ctrl+0x60`) is refused.
 
-### Ice Climbers (after 0.2.12)
+### Ice Climbers (since 0.2.13)
 
 Nana has her own controller and AI object on service slot 8 + n. The
 constructor `0x6b6f10` stores her leader's controller at `ctrl+0x60`, links her

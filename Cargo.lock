@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "ssbu-cpu-pilot"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "deluxe-plugin-sdk",
  "skyline",
@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "ssbu-cpu-pilot-core"
-version = "0.1.5"
+version = "0.1.6"
 
 [[package]]
 name = "syn"

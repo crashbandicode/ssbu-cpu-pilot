@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.2.13
 
 - The CPU now drives your fighter in online and Local Wireless matches with Ice Climbers, on either side. Before, the pilot took Nana's own computer control for a CPU player and stood still until the game ended the match for inactivity.
 - While Nana's AI runs, the pilot keeps its own decisions out of the game's AI data, so that Nana acts the same on every console.
-- Tested in the Eden emulator in two Quickplay matches, one of them with Ice Climbers. Not tested on a Switch, in Local Wireless or with more than two fighters.
+- The CPU now also drives you in a Battle Arena when you are P2 or later. Before, it could stand still with the reason `local_pads`, because it also counted the slot your controller sits on. The slot the network gives you now decides, so several paired controllers no longer stop it either. Two players on one console are still not driven online.
+- Tested in the Eden emulator, not on a Switch.
 
 ## v0.2.12
 
