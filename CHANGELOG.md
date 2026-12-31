@@ -2,12 +2,12 @@
 
 ## v0.2.13
 
-- The CPU now drives your fighter in online and Local Wireless matches with Ice Climbers, on either side. Before, the pilot took Nana's own computer control for a CPU player and stood still until the game ended the match for inactivity.
-- While Nana's AI runs, the pilot keeps its own decisions out of the game's AI data, so that Nana acts the same on every console.
-- The CPU now drives you in every online battle, also when your player number changes from one battle to the next. Before, it could stand still with the reason `local_pads`, for example as P2 in an arena after a Quickplay match as P1, because it still counted the slot of the last battle.
-- The sixth online battle in a row without a break in the waiting practice, as in an arena, can no longer use up the pilot's stage analysis.
-- With several paired controllers, the slot the network gives you decides. Two players on one console are still not driven online.
-- Tested in the Eden emulator, not on a Switch.
+- Ice Climbers in an online or Local Wireless match no longer stop the pilot, whoever plays them. Before, your fighter stood still until the game ended the match for inactivity.
+- The pilot also plays when your player number changes from one online battle to the next, for example P1 in Quickplay and then P2 in an arena. Before, it could stand still in the second battle.
+- A long row of arena battles can no longer stop the pilot.
+- With several controllers paired, the pilot plays the fighter the network gives you. Two players on one console are still not played online.
+- If one of its hooks could not be installed, the pilot now stays off in online matches.
+- Tested in the Eden emulator in Quickplay with Ice Climbers. Not tested: Local Wireless with Ice Climbers, Ice Climbers on both sides, and a Switch. <!-- OPEN: arena after Quickplay with the final build -->
 
 ## v0.2.12
 
