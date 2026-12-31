@@ -314,6 +314,11 @@ impl Pads {
     }
 }
 
+/// Whether a call may drive, given `Pads::note` for it.
+pub const fn may_drive(_first: bool) -> bool {
+    true
+}
+
 /// After such a pause: another battle, not a stall inside one. The game keeps
 /// the scope and the fighter manager from one online battle to the next. A
 /// battle starts before GO with the stage analysis at phase 1.
@@ -813,6 +818,33 @@ mod tests {
         pads.note(true, 3);
         assert!(several_local(pads.own()));
         assert_eq!(online_bind(pads.own(), &four_humans()), Err(Refusal::Slots));
+    }
+
+    /// One frame of the network's calls: the slots that are driven.
+    fn driven(pads: &mut Pads, slots: &[u8]) -> Vec<u8> {
+        let call = |&slot: &u8| {
+            let first = pads.note(true, slot);
+            online_bind(pads.own(), &four_humans()).is_ok() && may_drive(first)
+        };
+        slots.iter().copied().filter(call).collect()
+    }
+
+    #[test]
+    fn a_second_local_player_is_counted_before_the_first_is_driven() {
+        // Beside Ice Climbers the game runs the analysis, so no lease delays
+        // the first call. The network asks for one slot after the other in a
+        // frame: at GO, and again after a stall of more than a second.
+        let mut pads = Pads::new();
+        for start in ["GO", "stall"] {
+            for frame in 0..3 {
+                assert!(driven(&mut pads, &[0, 2]).is_empty(), "{start}, frame {frame}");
+            }
+            pads.after_pause();
+        }
+        // One local player waits for a single frame.
+        let mut one = Pads::new();
+        assert!(driven(&mut one, &[2]).is_empty());
+        assert_eq!(driven(&mut one, &[2]), [2]);
     }
 
     #[test]
