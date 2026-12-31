@@ -233,6 +233,40 @@ fn select_entry(mask: u8, slots: &[Option<u8>; 8], players: core::ops::RangeIncl
     if players.contains(&(occupied.count_ones() as usize)) { found } else { None }
 }
 
+/// The controller slots mapped in one battle scene, by who asked for them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pads {
+    /// Mapped for the network: the game asks only for the slots its session
+    /// gave this console (`0x16d7730`, returning to `PRODUCER_RETURN`).
+    station: u8,
+    /// Mapped for any pad on this console, on whatever slot the pad sits.
+    pad: u8,
+}
+
+impl Pads {
+    pub const fn new() -> Self {
+        Self { station: 0, pad: 0 }
+    }
+
+    /// True when the slot is seen for the first time from this caller.
+    pub fn note(&mut self, station: bool, slot: u8) -> bool {
+        let seen = if station { &mut self.station } else { &mut self.pad };
+        let before = *seen;
+        *seen |= 1 << (slot & 7);
+        *seen != before
+    }
+
+    /// The slots that can be this console's fighters.
+    pub const fn own(self) -> u8 {
+        self.station | self.pad
+    }
+
+    /// Whether this caller's mapping may be driven.
+    pub const fn counts(self, _station: bool) -> bool {
+        true
+    }
+}
+
 /// More than one mapped slot makes ownership ambiguous. This observation
 /// alone cannot identify the network transport.
 pub fn several_local(mask: u8) -> bool {
@@ -648,6 +682,50 @@ mod tests {
         assert_eq!(battle_entry(Scope::Online1v1, 1, &slots), None);
         slots[7] = Some(7);
         assert_eq!(battle_entry(Scope::Online1v1, 1, &slots), Some(4));
+    }
+
+    #[test]
+    fn an_arena_guest_owns_the_slot_the_network_asks_for() {
+        // OpenSmash arena, 2026-12-30 (pilot-online/ARENA.md): our fighter is
+        // P2 on entry 1, the seat's pad sits on slot 0. The pilot read
+        // local_pads for the whole fight.
+        let mut pads = Pads::new();
+        assert!(pads.note(false, 0) && !pads.note(false, 0));
+        assert!(pads.note(true, 1));
+        assert_eq!(pads.own(), 1 << 1);
+        assert!(!several_local(pads.own()));
+        let seats = [human(0), human(1), None, None, None, None, None, None];
+        assert_eq!(online_bind(pads.own(), &seats), Ok(1), "never the host's fighter");
+        // The pad's own slot is the host's fighter: its mapping is left alone.
+        assert!(pads.counts(true) && !pads.counts(false));
+    }
+
+    #[test]
+    fn several_pads_and_one_network_player_are_one_local_player() {
+        let mut pads = Pads::new();
+        for slot in [0, 1, 4] {
+            pads.note(false, slot);
+        }
+        // Before the network asks, or on a client that never does, several
+        // pads stay ambiguous and one pad decides as before.
+        assert!(several_local(pads.own()) && pads.counts(false));
+        let mut one = Pads::new();
+        one.note(false, 1);
+        assert_eq!(one.own(), 1 << 1);
+        assert!(one.counts(false));
+        pads.note(true, 1);
+        assert_eq!(pads.own(), 1 << 1);
+    }
+
+    #[test]
+    fn two_network_players_on_one_console_stay_ambiguous() {
+        let mut pads = Pads::new();
+        pads.note(false, 0);
+        pads.note(true, 2);
+        assert_eq!(pads.own(), 1 << 2);
+        pads.note(true, 3);
+        assert!(several_local(pads.own()));
+        assert_eq!(online_bind(pads.own(), &four_humans()), Err(Refusal::Slots));
     }
 
     #[test]
