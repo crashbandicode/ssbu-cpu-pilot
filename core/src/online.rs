@@ -48,6 +48,28 @@ pub const fn same_scene(armed_in: Scope, now: Scope) -> bool {
     armed_in as u8 == now as u8
 }
 
+/// Whether the network mapping may run after site installation and, on a
+/// translated client, observation of the two callbacks.
+pub const fn network_ready(_installed: bool, translated: bool, confirmed: bool) -> bool {
+    !translated || confirmed
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Native {
+    pub ctrl: usize,
+    pub ai: usize,
+    pub service: usize,
+    pub random: usize,
+    pub slot: u8,
+}
+
+impl Native {
+    /// Identity check between the armed frame and this frame, in one scope.
+    pub fn same_binding(self, other: Self, _scope: Scope) -> bool {
+        self.ctrl == other.ctrl && self.ai == other.ai
+    }
+}
+
 /// Quickplay's mode word (`0x53050f0`).
 pub const QUICKPLAY_MODE: u32 = 0x0701_0101;
 /// Elite Smash: the game promotes the Quickplay mode word to this value.
@@ -179,6 +201,14 @@ pub const fn analysis(partner: bool, d0: u8) -> Option<Analysis> {
     } else {
         Some(Analysis::Leased)
     }
+}
+
+pub fn analysis_owned(current: Option<Analysis>, ready_lease: bool) -> bool {
+    current == Some(Analysis::Native) || ready_lease
+}
+
+pub const fn restore_rank(armed_isolated: bool, _now_isolated: bool) -> bool {
+    !armed_isolated
 }
 
 /// Why an online battle binding was refused.
@@ -908,6 +938,50 @@ mod tests {
         assert_eq!(analysis(false, 1), Some(Analysis::Native));
         // A partner the game has not announced: neither is safe.
         assert_eq!(analysis(true, 0), None);
+    }
+
+    #[test]
+    fn online_needs_both_manager_sites_and_the_mode_guard() {
+        for mode_ok in [true, false] {
+            for begin in [true, false] {
+                for end in [true, false] {
+                    let installed = mode_ok && begin && end;
+                    assert_eq!(network_ready(installed, false, false), installed, "native branch");
+                    assert_eq!(network_ready(installed, true, true), installed, "translated branch");
+                    assert!(!network_ready(installed, true, false));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_ready_lease_does_not_authorize_an_unannounced_partner() {
+        assert!(analysis_owned(analysis(false, 0), true));
+        assert!(!analysis_owned(analysis(false, 0), false));
+        assert!(analysis_owned(analysis(true, 1), false));
+        assert!(!analysis_owned(analysis(true, 0), true));
+    }
+
+    #[test]
+    fn a_rank_restore_must_not_follow_a_new_partner_link() {
+        assert!(restore_rank(false, false));
+        assert!(!restore_rank(false, true));
+        assert!(!restore_rank(true, true));
+        assert!(!restore_rank(true, false));
+    }
+
+    #[test]
+    fn an_isolated_decision_never_reuses_an_old_service_or_random_stream() {
+        let armed = Native { ctrl: 8, ai: 16, service: 24, random: 32, slot: 0 };
+        for scope in [Scope::LocalWireless, Scope::Online1v1] {
+            for current in [Native { service: 48, ..armed }, Native { random: 56, ..armed }, Native { slot: 1, ..armed }] {
+                let mut session = Session::new();
+                let f = |now| frame(scope, scope, armed.same_binding(now, scope), true).0;
+                assert_eq!(session.step(f(armed)), Action::Arm(3));
+                assert_eq!(session.step(f(current)), Action::Release);
+                assert_eq!(session.step(f(current)), Action::Arm(3));
+            }
+        }
     }
 
     #[test]

@@ -197,9 +197,9 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope, station: bool) -> Seen {
         }
     }
     // The game's own analysis needs no lease: `ready` waits for its phase 2.
-    let owned = isolated || (*LEASE.0.get()).as_ref().is_some_and(|lease| {
+    let owned = online::analysis_owned(analysis, (*LEASE.0.get()).as_ref().is_some_and(|lease| {
         lease.service == n.service && lease.random == n.random && lease.progress == Stage::Ready
-    });
+    }));
     let ready = if owned { native::ready(n) } else { Err("online_analysis_not_owned") };
     Seen {
         native: Some(n),
