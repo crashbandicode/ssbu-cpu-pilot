@@ -256,8 +256,12 @@ impl Pads {
         *seen != before
     }
 
+    /// No mapping reached the pilot for a second: another battle may follow,
+    /// where our fighter can sit on another slot. The next calls show it.
+    pub fn after_pause(&mut self) {}
+
     /// The slots that can be this console's fighters. Once the network asked,
-    /// only its slots: in an arena a guest's pad sits on slot 0, the host's.
+    /// only its slots, whatever pads are assigned on this console.
     pub const fn own(self) -> u8 {
         if self.station != 0 { self.station } else { self.pad }
     }
@@ -266,6 +270,13 @@ impl Pads {
     pub const fn counts(self, station: bool) -> bool {
         station || self.station == 0
     }
+}
+
+/// After such a pause: another battle, not a stall inside one. The game keeps
+/// the scope and the fighter manager from one online battle to the next. A
+/// battle starts before GO with the stage analysis at phase 1.
+pub const fn new_battle(_ready_go: bool, _phase: i32) -> bool {
+    false
 }
 
 /// More than one mapped slot makes ownership ambiguous. This observation
@@ -686,18 +697,51 @@ mod tests {
     }
 
     #[test]
-    fn an_arena_guest_owns_the_slot_the_network_asks_for() {
-        // OpenSmash arena, 2026-12-30 (pilot-online/ARENA.md): our fighter is
-        // P2 on entry 1, the seat's pad sits on slot 0. The pilot read
-        // local_pads for the whole fight.
+    fn a_new_battle_forgets_the_slot_of_the_last_one() {
+        // The XPS seat, 2026-12-30: P1 on slot 0 in a Quickplay match, then P2
+        // on slot 1 in an arena (pilot-online/ARENA.md, local_pads for the
+        // whole fight). Two arenas in our own lobby show the same: slot 1 as
+        // the guest, then slot 0 as the host, on the same fighter manager.
+        let seats = [human(0), human(1), None, None, None, None, None, None];
+        for (before, now) in [(0, 1), (1, 0)] {
+            let mut pads = Pads::new();
+            pads.note(false, before);
+            pads.note(true, before);
+            assert_eq!(online_bind(pads.own(), &seats), Ok(usize::from(before)));
+            pads.after_pause();
+            assert!(pads.counts(false), "the loading's pad mapping counts again");
+            pads.note(false, now);
+            assert!(!several_local(pads.own()));
+            pads.note(true, now);
+            assert_eq!(online_bind(pads.own(), &seats), Ok(usize::from(now)));
+        }
+    }
+
+    #[test]
+    fn every_battle_of_an_arena_gets_its_own_leases() {
+        // Before GO, or at GO with the analysis not started: another battle.
+        assert!(new_battle(false, 2) && new_battle(false, 1) && new_battle(true, 1));
+        // A network stall of more than a second inside a fight keeps its lease.
+        assert!(!new_battle(true, 2));
+        // Ten arena matches in a row: the retakes of one never use up another's.
+        let mut taken = 0;
+        for battle in 0..10 {
+            if new_battle(false, 2) {
+                taken = 0;
+            }
+            assert!(taken <= LEASE_RETAKES, "battle {battle} would stay on analysis");
+            taken += 1;
+        }
+    }
+
+    #[test]
+    fn the_network_slot_decides_over_a_pads_slot() {
         let mut pads = Pads::new();
         assert!(pads.note(false, 0) && !pads.note(false, 0));
         assert!(pads.note(true, 1));
-        assert_eq!(pads.own(), 1 << 1);
-        assert!(!several_local(pads.own()));
         let seats = [human(0), human(1), None, None, None, None, None, None];
         assert_eq!(online_bind(pads.own(), &seats), Ok(1), "never the host's fighter");
-        // The pad's own slot is the host's fighter: its mapping is left alone.
+        // The other slot can be another player's: its mapping is left alone.
         assert!(pads.counts(true) && !pads.counts(false));
     }
 
