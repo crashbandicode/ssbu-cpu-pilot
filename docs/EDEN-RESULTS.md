@@ -587,3 +587,22 @@ after each match. [Match results and gameplay clip](ONLINE.md#local-wireless-on-
 0.2.9 (`516cc55`) ran on a translated OpenSmash PC client (seat official-seat2) in public Quickplay in run R537. In a native one-opponent match it stayed armed (`reason=driving`) from GO to Results. In a four-fighter match it was armed for about 9 seconds. It then let go at frame 162566, after another player's fighter turned into a computer player at frame 162440. 0.2.10 fixes that release and stands down beside a native CPU (`native_cpu`).
 
 0.2.10 (`ce24756`, NRO sha256 `15ff8946…6480`) ran on the same PC seat in run R549 (2026-12-21, 08:30–09:29Z, public Quickplay, rollback off). Ten matches paired: eight against one opponent and two with three players. All ten reached GO and ended on a normal Results screen. The pilot read `armed_level=3 reason=driving` in every match. The inactivity fallback never had to press a button. No other player's fighter turned into a computer player in these matches, so the `native_cpu` stand-down was not exercised live. Its cases are covered by host tests. In run R544 the seat also armed for the next match after Results, both when it accepted the rematch prompt and when it declined it.
+
+## Ice Climbers in Quickplay (2026-12-30, unreleased, code 56a81c45)
+
+Two muted Eden seats on one host, Quickplay in our own private lobby with Smash
+Switch Connect 2de72f4, time rule 2:00, items on, both sides driven at level 3.
+Release NRO `c9a1c2dd56d91387fe981c9f9ea8e2f1335ac8af271fe4c30db2c5e856bd5ad3`,
+90,112 B. The Bridge logged both entries on every frame and read the pilot
+every two seconds.
+
+| Match | Pilot in the fight | Equal states on both seats | Results |
+| --- | --- | --- | --- |
+| Ice Climbers against King K. Rool | `armed_level=3 reason=driving` on both from GO to the end | 7,676, no difference | 1 Ice Climbers, 2 King K. Rool on both |
+| Duck Hunt against King K. Rool | the same | 7,606, no difference | not compared |
+
+`ai_not_ready` appeared for a few seconds at a time in both matches and
+`driving` followed. During loading both seats read `native_cpu` for one or two
+reads, probably left from the waiting practice. The place, damage and status of Nana were not
+logged. Not tested: Local Wireless with Ice Climbers, three or four fighters,
+Ice Climbers on both sides, a Switch, and OpenSmash.

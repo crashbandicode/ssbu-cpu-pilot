@@ -4,6 +4,7 @@
 
 - The CPU now drives your fighter in online and Local Wireless matches with Ice Climbers, on either side. Before, the pilot took Nana's own computer control for a CPU player and stood still until the game ended the match for inactivity.
 - While Nana's AI runs, the pilot keeps its own decisions out of the game's AI data, so that Nana acts the same on every console.
+- Tested in the Eden emulator in two Quickplay matches, one of them with Ice Climbers. Not tested on a Switch, in Local Wireless or with more than two fighters.
 
 ## v0.2.12
 
