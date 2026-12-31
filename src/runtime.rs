@@ -262,7 +262,7 @@ unsafe fn observe(scope: Scope) -> Seen {
 }
 
 /// One P1 frame: the L+R+X combo, then the session's action.
-unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope: Scope) {
+unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope: Scope, station: bool) {
     let p = &mut *PILOT.0.get();
     // L+R+X steps the level whenever P1 is set to CPU (0.2.1; before, only
     // once the CPU was driving), except while Online Deluxe's window shows a
@@ -281,7 +281,7 @@ unsafe fn pilot_frame(out: *mut MappedInputs, raw_buttons: u32, slot: u8, scope:
         diag_event(format_args!("combo level={}", now.level));
     }
     let wanted = SETTINGS.load();
-    let seen = online_runtime::observe(slot, scope);
+    let seen = online_runtime::observe(slot, scope, station);
     let stale = STALE.swap(false, Ordering::AcqRel);
     if stale || scope != Scope::LocalWireless {
         p.lw_admitted = 0;
@@ -428,18 +428,19 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
         note(Reason::Unconfirmed);
         return;
     }
+    let frame = FIM_PRODUCER_FRAME.load(Ordering::Relaxed);
+    let station = LW_SITE_OK.load(Ordering::Acquire) && frame != 0 && frame == ctx.registers[29].x() as usize;
     if scope == Scope::LocalWireless {
         if marker & BULK_CALL != 0 {
             return;
         }
-        let frame = FIM_PRODUCER_FRAME.load(Ordering::Relaxed);
-        if !LW_SITE_OK.load(Ordering::Acquire) || frame == 0 || frame != ctx.registers[29].x() as usize {
+        if !station {
             let _ = LW_CALLER_NOTICE.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
             note(Reason::Producer);
             return;
         }
     }
-    if scopes::route(scope, slot as u8) == Route::Skip {
+    if scopes::route(scope, slot as u8) == Route::Skip || online_runtime::foreign_pad(station, scope) {
         return;
     }
     let controller = if marker & !BULK_CALL == 2 { ctx.registers[20].x() as usize } else { 0 };
@@ -450,7 +451,7 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
     };
     diag_count();
     LAST_PILOT_TICK.store(tick(), Ordering::Release);
-    pilot_frame(out as *mut MappedInputs, raw, slot as u8, scope);
+    pilot_frame(out as *mut MappedInputs, raw, slot as u8, scope, station);
 }
 
 /// Final input mapping runs only in battle, so the pilot never sees the

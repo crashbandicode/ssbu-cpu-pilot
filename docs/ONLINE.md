@@ -45,9 +45,19 @@ retakes the lease after READY-GO at most `LEASE_RETAKES` (4) times per scene,
 and only when no native AI remains and d0 is clear: phase 1 starts a bounded
 attempt, phase 2 resumes Ready.
 
+The mapper has two callers. The bulk caller maps every assigned pad of the
+console, on whatever slot the pad sits. The network producer maps only the
+slots the session gave this console (`0x16d7730` compares each slot's station
+with its own). In an OpenSmash arena on 2026-12-30 the guest's fighter was P2
+while its pad sat on another slot. Up to 0.2.12 the pilot counted both callers
+and read `local_pads` for the whole fight. Since 0.2.13 the network's slot
+decides as soon as the network asked once (`online::Pads`), and the bulk
+mapping is left alone from then on. So several pads and one player are driven.
+
 In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
-(12) when CPU control is requested and it has seen more than one distinct
-mapped slot in the current battle. It cannot identify a unique local pad.
+(12) when CPU control is requested and the network asked for more than one
+slot (two players on one console), or for none while several pads are mapped.
+It cannot identify a unique local player.
 This may happen with rollback on Windows. The mask alone does not establish
 whether rollback is active. The pilot writes after that client's pad exchange,
 so driving rollback matches is unsupported.

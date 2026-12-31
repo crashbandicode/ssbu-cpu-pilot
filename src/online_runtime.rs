@@ -1,7 +1,7 @@
 //! Online binding and the scene-wide native analysis lease. All state below
 //! belongs to the game thread, just like PILOT. No fighter input is written here.
 use super::*;
-use ssbu_cpu_pilot_core::online::{self, Analysis, Route, Scope, Stage};
+use ssbu_cpu_pilot_core::online::{self, Analysis, Pads, Route, Scope, Stage};
 
 struct Lease {
     scope: Scope,
@@ -15,7 +15,7 @@ struct Lease {
 }
 
 static SCENE: Owned<Option<(Scope, usize)>> = Owned(UnsafeCell::new(None));
-static MASK: Owned<u8> = Owned(UnsafeCell::new(0));
+static PADS: Owned<Pads> = Owned(UnsafeCell::new(Pads::new()));
 static LEASE: Owned<Option<Lease>> = Owned(UnsafeCell::new(None));
 // x29 identifies the enclosing native frame, so a nested call cannot end it.
 static CALL: Owned<Option<(u64, native::StageCall)>> = Owned(UnsafeCell::new(None));
@@ -100,13 +100,20 @@ unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<(Native,
     Ok((n, natives.iter().flatten().any(|&peer| native::has_partner(peer))))
 }
 
-pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
+/// A pad's mapping in an online battle whose network slot is known: it is not
+/// sent, and its slot can be another player's. Nothing is driven or reported.
+pub(super) unsafe fn foreign_pad(station: bool, scope: Scope) -> bool {
+    let current = manager().map(|m| (scope, m));
+    scope == Scope::Online1v1 && current.is_some() && *SCENE.0.get() == current && !(*PADS.0.get()).counts(station)
+}
+
+pub(super) unsafe fn observe(slot: u8, scope: Scope, station: bool) -> Seen {
     let none = |gate, why| Seen { native: None, in_battle: false, can_think: false, gate, why, scope, isolated: false };
     let current = manager().filter(|&m| !call_bool(&IS_RESULT_MODE, m));
     let scene = current.map(|m| (scope, m));
     if *SCENE.0.get() != scene {
         *SCENE.0.get() = scene;
-        *MASK.0.get() = 0;
+        *PADS.0.get() = Pads::new();
         *LEASE.0.get() = None;
         *RETAKES.0.get() = 0;
         if scene.is_some() {
@@ -122,11 +129,14 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope) -> Seen {
         Route::Online => {}
         Route::Skip | Route::Off => return none("unsupported_scope", Reason::UnsupportedScope),
     }
-    *MASK.0.get() |= 1 << slot;
-    if scope == Scope::Online1v1 && online::several_local(*MASK.0.get()) {
+    if (*PADS.0.get()).note(station, slot) {
+        diag_event(format_args!("mapped slot={slot} network={station}"));
+    }
+    let own = (*PADS.0.get()).own();
+    if scope == Scope::Online1v1 && online::several_local(own) {
         return none("online_local_pads", Reason::LocalPads);
     }
-    let (n, partner) = match pair(scope, manager, *MASK.0.get()) {
+    let (n, partner) = match pair(scope, manager, own) {
         Ok(found) => found,
         Err((gate, why)) => return none(gate, why),
     };
@@ -223,7 +233,7 @@ pub(super) unsafe extern "C" fn begin(ctx: &mut InlineCtx) {
     // relinquishes the lease if a real CPU/subfighter takes over this service.
     // Pending initialization, unlike Ready isolation, needs a live local pair.
     if lease.progress != Stage::Ready {
-        if online::local_slot(*MASK.0.get()) != Some(lease.slot)
+        if online::local_slot((*PADS.0.get()).own()) != Some(lease.slot)
             || pair(lease.scope, lease.manager, 1 << lease.slot).is_err()
         {
             lease.progress = Stage::Stopped;

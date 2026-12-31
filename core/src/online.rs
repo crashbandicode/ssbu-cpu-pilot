@@ -256,14 +256,15 @@ impl Pads {
         *seen != before
     }
 
-    /// The slots that can be this console's fighters.
+    /// The slots that can be this console's fighters. Once the network asked,
+    /// only its slots: in an arena a guest's pad sits on slot 0, the host's.
     pub const fn own(self) -> u8 {
-        self.station | self.pad
+        if self.station != 0 { self.station } else { self.pad }
     }
 
     /// Whether this caller's mapping may be driven.
-    pub const fn counts(self, _station: bool) -> bool {
-        true
+    pub const fn counts(self, station: bool) -> bool {
+        station || self.station == 0
     }
 }
 

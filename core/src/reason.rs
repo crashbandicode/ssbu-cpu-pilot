@@ -30,8 +30,9 @@ pub enum Reason {
     Unconfirmed = 10,
     /// Local Wireless: the mapping did not come from the verified producer.
     Producer = 11,
-    /// Multiple distinct mappings observed in this online battle (0.2.9).
-    /// The pilot cannot identify a unique local controller.
+    /// Several slots of this online battle can be ours (0.2.9): the network
+    /// asked for more than one, or it asked for none and several pads are
+    /// mapped. The pilot cannot tell which fighter to drive.
     LocalPads = 12,
     /// Online (0.2.10): the game itself plays a fighter of this battle, for
     /// example one it took from a departed or inactive player (ours included).
