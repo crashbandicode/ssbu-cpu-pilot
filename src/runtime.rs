@@ -440,6 +440,7 @@ unsafe extern "C" fn fim_exit(ctx: &mut InlineCtx) {
             return;
         }
     }
+    online_runtime::mapping(scope, tick());
     if scopes::route(scope, slot as u8) == Route::Skip || online_runtime::foreign_pad(station, scope) {
         return;
     }

@@ -16,6 +16,10 @@ struct Lease {
 
 static SCENE: Owned<Option<(Scope, usize)>> = Owned(UnsafeCell::new(None));
 static PADS: Owned<Pads> = Owned(UnsafeCell::new(Pads::new()));
+/// The last mapping of an online battle, ours or not, and whether one came
+/// after a pause and `observe` has not yet told a new battle from a stall.
+static MAPPED: Owned<u64> = Owned(UnsafeCell::new(0));
+static PAUSED: Owned<bool> = Owned(UnsafeCell::new(false));
 static LEASE: Owned<Option<Lease>> = Owned(UnsafeCell::new(None));
 // x29 identifies the enclosing native frame, so a nested call cannot end it.
 static CALL: Owned<Option<(u64, native::StageCall)>> = Owned(UnsafeCell::new(None));
@@ -100,6 +104,17 @@ unsafe fn pair_strict(scope: Scope, manager: usize, mask: u8) -> Result<(Native,
     Ok((n, natives.iter().flatten().any(|&peer| native::has_partner(peer))))
 }
 
+/// Every mapping of an online battle, before anything decides on its slot.
+pub(super) unsafe fn mapping(scope: Scope, now: u64) {
+    if !matches!(scope, Scope::Online1v1 | Scope::LocalWireless) {
+        return;
+    }
+    if now.saturating_sub(core::mem::replace(&mut *MAPPED.0.get(), now)) > STALE_TICKS {
+        (*PADS.0.get()).after_pause();
+        *PAUSED.0.get() = true;
+    }
+}
+
 /// A pad's mapping in an online battle whose network slot is known: it is not
 /// sent, and its slot can be another player's. Nothing is driven or reported.
 pub(super) unsafe fn foreign_pad(station: bool, scope: Scope) -> bool {
@@ -141,7 +156,13 @@ pub(super) unsafe fn observe(slot: u8, scope: Scope, station: bool) -> Seen {
         Err((gate, why)) => return none(gate, why),
     };
     let ready_go = call_bool(&IS_READY_GO, manager);
-    let analysis = online::analysis(partner, native::stage_state(n.service).1);
+    let (phase, d0, _) = native::stage_state(n.service);
+    if core::mem::take(&mut *PAUSED.0.get()) && online::new_battle(ready_go, phase) {
+        *LEASE.0.get() = None;
+        *RETAKES.0.get() = 0;
+        diag_event(format_args!("new battle slot={slot}"));
+    }
+    let analysis = online::analysis(partner, d0);
     let isolated = analysis == Some(Analysis::Native);
     if ready_go && analysis == Some(Analysis::Leased) && (*LEASE.0.get()).is_none() {
         let (phase, d0, stage_id) = native::stage_state(n.service);

@@ -258,7 +258,9 @@ impl Pads {
 
     /// No mapping reached the pilot for a second: another battle may follow,
     /// where our fighter can sit on another slot. The next calls show it.
-    pub fn after_pause(&mut self) {}
+    pub fn after_pause(&mut self) {
+        *self = Self::new();
+    }
 
     /// The slots that can be this console's fighters. Once the network asked,
     /// only its slots, whatever pads are assigned on this console.
@@ -275,8 +277,8 @@ impl Pads {
 /// After such a pause: another battle, not a stall inside one. The game keeps
 /// the scope and the fighter manager from one online battle to the next. A
 /// battle starts before GO with the stage analysis at phase 1.
-pub const fn new_battle(_ready_go: bool, _phase: i32) -> bool {
-    false
+pub const fn new_battle(ready_go: bool, phase: i32) -> bool {
+    !ready_go || phase == 1
 }
 
 /// More than one mapped slot makes ownership ambiguous. This observation
