@@ -35,9 +35,9 @@ for the rest of the match. In R537 (2026-12-21, seat2 Bridge stream frames
 162436–162566) a peer the game handed to a CPU stopped it about nine seconds
 after GO. Before 0.2.9 the limit was two entries.
 
-A native AI on any entry (an operation CPU flag in the controller, the
-fighter information or the service's slot byte, or a secondary AI) reports
-`native_cpu` (13). The human selector at `0x6b7b9c` still takes the human
+A CPU on any entry (an operation CPU flag in the controller, the fighter
+information or the service's slot byte) reports `native_cpu` (13). The game
+also hands our own fighter to a CPU after 30 seconds without input. The human selector at `0x6b7b9c` still takes the human
 branch for the local slot while its own slot byte is clear. However, the Ready
 lease's isolated manager call would hide or change the native AI's draws on
 this console only, and think warms analysis that the native AI reads. The
@@ -46,9 +46,34 @@ retakes the lease after READY-GO at most `LEASE_RETAKES` (4) times per scene,
 and only when no native AI remains and d0 is clear: phase 1 starts a bounded
 attempt, phase 2 resumes Ready.
 
+The game keeps one fighter manager for the whole process, and an online battle
+leaves its mode in place until the next scene. Up to 0.2.12 the pilot counted
+the mapped slots until the mode or the manager changed, or a results screen was
+seen. A battle that the connection ended has no results screen. After such a
+Quickplay match on slot 0 and an arena on slot 1, both slots were still
+counted, which reads `local_pads` for the whole second fight. This is the likely
+cause of the OpenSmash arena of 2026-12-30, whose log names no slots. After a
+normal results screen 0.2.12 did start afresh. The lease retakes had the same
+lifetime. Since 0.2.13 the slots are counted afresh once no mapping came for a
+second. The lease and its retakes start afresh when the battle after such
+a pause is before GO or at phase 1 (`online::new_battle`), so a network stall
+inside a fight keeps them.
+[Eden results](EDEN-RESULTS.md#player-number-changes-and-ice-climbers-2026-12-30-code-75d00be2)
+
+The mapper has two callers. The bulk caller maps every assigned pad of the
+console. The network producer maps only the slots the session gave this console
+(`0x16d7730` compares each slot's station with its own). Since 0.2.13 the
+network's slot decides as soon as the network asked once (`online::Pads`), and
+the bulk mapping is left alone from then on, so several assigned pads and one
+player are driven. In Eden both callers mapped the same slot; several assigned
+pads were only tested on the host. The call that first shows a slot, at GO and
+after such a pause, is never driven (`online::may_drive`): the network asks for
+a second local player's slot later in the same frame.
+
 In Quickplay, Elite Smash and Battle Arenas, the pilot reports `local_pads`
-(12) when CPU control is requested and it has seen more than one distinct
-mapped slot in the current battle. It cannot identify a unique local pad.
+(12) when CPU control is requested and the network asked for more than one
+slot (two players on one console), or for none while several pads are mapped.
+It cannot identify a unique local player.
 This may happen with rollback on Windows. The mask alone does not establish
 whether rollback is active. The pilot writes after that client's pad exchange,
 so driving rollback matches is unsupported.
@@ -88,7 +113,26 @@ hook stores it with relaxed atomic stores; nothing waits on it.
 
 Controller slots are resolved to entries, never assumed to equal entry IDs.
 Native controller back-links, scripts, operation flags and slot mirrors are
-validated. Secondary AI (`ctrl+0x60`, `ai+0x980`) is refused.
+validated. A controller that follows a leader (`ctrl+0x60`) is refused.
+
+### Ice Climbers (since 0.2.13)
+
+Nana has her own controller and AI object on service slot 8 + n. The
+constructor `0x6b6f10` stores her leader's controller at `ctrl+0x60`, links her
+AI at the leader's `ai+0x980` (`0x6b7870`) and sets the service's d0
+(`0x6b78f8`), on every console. The game then runs the stage analysis and
+Nana's AI itself. Up to 0.2.12 the pilot read the link as a CPU and reported
+`native_cpu` for the whole match.
+
+With d0 set the pilot takes no lease (`online::analysis`), so the manager's
+draws stay the game's. Nana repeats the positions and buttons her leader's AI
+object recorded (`0x2f7c80`), and thinking records there too (`0x2dbbf0`). So
+the pilot thinks from a decision image of its own and puts back the whole AI
+object and the service's scalars (`+0xd0..+0x204`) after each call
+(`native::think_isolated`). It arms with Nana unlinked, because `0x6b8400`
+gives her the rank as well. A partner without d0 is not driven beside
+(`analysis`, 8). Other state that thinking reaches through the service's tables
+is not isolated; the test for it is equal fighters on both consoles.
 
 ## Local Wireless on 13.0.5
 
